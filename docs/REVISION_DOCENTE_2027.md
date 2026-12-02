@@ -1,8 +1,8 @@
 # Revisión docente de Derecho Romano 2027
 
-## Estado de la transferencia
+## Estado de publicación
 
-La implementación recuperada de `0be6186` ya está guardada en `manual-2027-revision`. El commit `066eb25` contiene la versión revisada. Se han verificado las huellas Git de los archivos transferidos y la correspondencia del árbol completo con la copia de trabajo, con las diferencias de conservación descritas abajo. No se ha fusionado con `main` ni solicitado una publicación en producción.
+La revisión docente fue aprobada por Adolfo y la solicitud #7 se fusionó en `main` el 2 de diciembre de 2026. El commit de publicación es `8cf346b7a6e129e74a1b89889d8203d2baf24b53`. La web revisada está publicada en Netlify y en la Universidad de Murcia; el servidor de los asistentes se ha desplegado en Render. El historial de los cambios se conserva.
 
 ## Cambios docentes e inventario
 
@@ -71,19 +71,28 @@ Cada lámina procede de una imagen distinta del DOCX definitivo. Los WebP de la 
 
 ## Vista previa verificada
 
-[Vista previa de Netlify](https://deploy-preview-7--derechoromano.netlify.app/). El HTML servido coincide byte a byte con la rama y las 28 imágenes devuelven HTTP 200 y coinciden con sus archivos en GitHub. La vista previa se asocia a la solicitud de revisión en borrador [#7](https://github.com/adiazbau/adiazbau.github.io/pull/7); no modifica la versión de producción.
+[Vista previa de Netlify](https://deploy-preview-7--derechoromano.netlify.app/). El HTML servido coincide byte a byte con la rama y las 28 imágenes devuelven HTTP 200 y coinciden con sus archivos en GitHub. La vista previa correspondió a la solicitud [#7](https://github.com/adiazbau/adiazbau.github.io/pull/7), posteriormente aprobada y fusionada.
 
-## Pendientes
+## Verificación en producción
 
-- Revisión docente por el titular de la vista previa disponible.
-- Verificar las herramientas de IA con los proveedores reales en un servicio de ensayo.
-- Comprobar el enlace complementario a la biblioteca universitaria que anteriormente devolvió HTTP 503.
-
+- Netlify y UMU devuelven HTTP 200 y sirven exactamente el HTML revisado y las 28 imágenes definitivas, contrastados byte a byte con la copia de trabajo.
+- Las rutas históricas de los manuales quedan bloqueadas: HTTP 404 en Netlify y HTTP 403 en UMU.
+- Render confirma que la versión publicada está activa.
+- Cinco consultas HTTP reales de los asistentes devolvieron HTTP 200 y referencias de Lecciones de Derecho Romano de 2027: nombramiento del juez, posesión natural, partes de la fórmula y generación y resolución de un caso sobre contratos literales.
+- Las respuestas generativas usaron Gemini 3.1 Pro Preview. La explicación docente revisada de intentio y condemnatio mantiene su identificación diferenciada. No se cambiaron proveedores, modelos alternativos ni mecanismos de registro.
+- El enlace complementario a la biblioteca universitaria volvió a responder con HTTP 200.
+- Se comprobaron la carga documental privada y el rechazo de configuraciones incompletas antes de abrir el servicio, sin publicar los manuales ni credenciales.
 
 ## Retirada autorizada de archivos históricos
 
-Con autorización expresa de Adolfo del 2 de diciembre de 2026 se han retirado `manual.txt` y `manual1.txt` de esta rama. Se conservan el historial y los bloqueos de sus rutas web. No se encontraron referencias activas a esos archivos en el HTML docente ni en el servidor actual. No se ha modificado `main` ni solicitado un despliegue en producción.
+Con autorización expresa de Adolfo del 2 de diciembre de 2026 se han retirado `manual.txt` y `manual1.txt` de esta rama. Se conservan el historial y los bloqueos de sus rutas web. No se encontraron referencias activas a esos archivos en el HTML docente ni en el servidor actual. La retirada se incorporó posteriormente a `main` durante la publicación autorizada.
 
-## Publicación
+## Estado de la sincronización institucional
 
-La publicación definitiva requiere autorización expresa del titular. Después del ensayo y la revisión, fusionar la rama en `main`, comprobar los mecanismos existentes de Netlify y de sincronización institucional y verificar ambos dominios. Revertir los commits correspondientes si fuera necesario.
+La web docente de la UMU y sus 28 imágenes están publicadas y verificadas. La tarea general de sincronización SFTP del repositorio completo todavía aparece en curso: [seguimiento del despliegue institucional](https://github.com/adiazbau/adiazbau.github.io/actions/runs/46833561804). No se declara terminada esa tarea hasta que GitHub comunique su resultado final.
+
+## Publicación y reversión
+
+[Web de Netlify](https://derechoromano.netlify.app/) · [Web institucional](https://www.um.es/derechoromano/).
+
+La publicación fue autorizada y ejecutada. Se conservan los commits anteriores para una reversión coordinada del código y de su configuración compatible si fuera necesaria. Las respuestas de IA siguen siendo orientativas y deben contrastarse con el manual y las explicaciones docentes.
