@@ -1,3 +1,16 @@
+# Las rutas históricas de los manuales quedan fuera de la web docente.
+[[redirects]]
+  from = "/manual.txt"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/manual1.txt"
+  to = "/index.html"
+  status = 404
+  force = true
+
 # Regla para redirigir todas las llamadas de /api/* a nuestra funcion proxy.
 [[redirects]]
   from = "/api/*"
