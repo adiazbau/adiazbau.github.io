@@ -69,9 +69,13 @@ Cada lámina procede de una imagen distinta del DOCX definitivo. Los WebP de la 
 | `a7a2b6e` | Los 23 temas, mapa mental y retirada de respuestas precargadas. |
 | `066eb25` | Adaptación de los asistentes docentes. |
 
+## Vista previa verificada
+
+[Vista previa de Netlify](https://deploy-preview-7--derechoromano.netlify.app/). El HTML servido coincide byte a byte con la rama y las 28 imágenes devuelven HTTP 200 y coinciden con sus archivos en GitHub. La vista previa se asocia a la solicitud de revisión en borrador [#7](https://github.com/adiazbau/adiazbau.github.io/pull/7); no modifica la versión de producción.
+
 ## Pendientes
 
-- Revisar una vista previa navegable estable.
+- Revisión docente por el titular de la vista previa disponible.
 - Verificar las herramientas de IA con los proveedores reales en un servicio de ensayo.
 - Comprobar el enlace complementario a la biblioteca universitaria que anteriormente devolvió HTTP 503.
 - `manual.txt` y `manual1.txt` siguen presentes en el repositorio. Sus rutas web quedan bloqueadas; retirarlos de la versión actual requiere autorización adicional tras el rechazo de la revisión automática. Su historial no se ha modificado.
