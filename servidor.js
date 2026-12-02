@@ -538,7 +538,9 @@ app.get('/', (req, res) => {
 
 const startServer = async () => {
     try {
-        biblioteca.load();
+        if (!biblioteca.load()) {
+            throw new Error('La biblioteca docente de 2027 no está preparada');
+        }
         try {
             digestoJson = JSON.parse(await fs.readFile('digesto_traducido_final.json', 'utf-8'));
         } catch (e) {

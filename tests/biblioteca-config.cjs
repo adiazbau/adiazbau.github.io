@@ -1,0 +1,40 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+const library = require('../biblioteca_privada');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'biblioteca-config-'));
+const file = path.join(dir, 'fixture.b64');
+const items = Array.from({length:23}, (_,i)=>({s:'Lecciones de Derecho Romano',e:'2027',t:String(i+1),h:'Epígrafe de prueba',x:'Texto sintético de prueba'}));
+items.push({s:'Obra complementaria',e:'2023',h:'Prueba',x:'Texto sintético'});
+const encode = data=>zlib.gzipSync(Buffer.from(JSON.stringify({items:data}))).toString('base64');
+const raw=encode(items);
+const manifest={v:1,chunks:2,sha256:crypto.createHash('sha256').update(raw).digest('hex')};
+const cut=Math.floor(raw.length/2);
+try {
+ fs.writeFileSync(file,raw);
+ assert.equal(library.load(file),24);
+ process.env.ULP_LIBRARY_2027_MANIFEST=JSON.stringify(manifest);
+ process.env.ULP_LIBRARY_2027_000=raw.slice(0,cut);
+ process.env.ULP_LIBRARY_2027_001=raw.slice(cut);
+ assert.equal(library.load('/nonexistent/legacy-file'),24);
+ assert.ok(library.ready());
+ delete process.env.ULP_LIBRARY_2027_001;
+ assert.equal(library.load(file),0,'Missing configured chunk must not fall back to a file');
+ assert.equal(library.ready(),false);
+ process.env.ULP_LIBRARY_2027_001=raw.slice(cut);
+ process.env.ULP_LIBRARY_2027_MANIFEST=JSON.stringify({...manifest,sha256:'0'.repeat(64)});
+ assert.equal(library.load(file),0,'Incorrect integrity digest must be rejected');
+ process.env.ULP_LIBRARY_2027_MANIFEST='{invalid';
+ assert.equal(library.load(file),0);
+ delete process.env.ULP_LIBRARY_2027_MANIFEST;
+ fs.writeFileSync(file,encode(items.map(x=>x.s==='Lecciones de Derecho Romano'?{...x,e:'2026'}:x)));
+ assert.equal(library.load(file),0,'Previous edition must not load');
+ console.log('PASS: private environment loading, complementary work, integrity, missing chunk and edition checks.');
+} finally {
+ for(const key of Object.keys(process.env))if(key.startsWith('ULP_LIBRARY_2027_'))delete process.env[key];
+ fs.rmSync(dir,{recursive:true,force:true});
+}
