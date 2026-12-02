@@ -1,0 +1,4 @@
+# Bloquea también las copias de despliegues anteriores en Apache.
+<FilesMatch "^(manual1?\.txt|ulpiano.*\.b64)$">
+    Require all denied
+</FilesMatch>
