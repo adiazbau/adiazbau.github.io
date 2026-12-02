@@ -1,8 +1,10 @@
-# Revisión de Lecciones de Derecho Romano 2027
+# Revisión docente de Derecho Romano 2027
 
-## Alcance de las comprobaciones
+## Estado de la transferencia
 
-Las pruebas de este informe corresponden a la copia de trabajo elaborada a partir de `e496c1e`. En el momento de incorporar el informe a GitHub estaba pendiente transferir a la rama los cambios de implementación. Antes de publicar, comprobar que el índice, los WebP y el servidor revisado están presentes en la rama remota.
+La implementación recuperada de `0be6186` ya está guardada en `manual-2027-revision`. El commit `066eb25` contiene la versión revisada. Se han verificado las huellas Git de los archivos transferidos y la correspondencia del árbol completo con la copia de trabajo, con las diferencias de conservación descritas abajo. No se ha fusionado con `main` ni solicitado una publicación en producción.
+
+## Cambios docentes e inventario
 
 | Bloque | Temas | Encabezados | Viñetas | Revisión |
 | --- | --- | ---: | ---: | --- |
@@ -49,20 +51,31 @@ Cada lámina procede de una imagen distinta del DOCX definitivo. Los WebP de la 
 | 27 | 22.3 | Evolución de la sucesión intestada | Sustitución |
 | 28 | 23.3 | Sucesión forzosa y legítima | Sustitución |
 
-## Resultados de las pruebas
+## Comprobaciones repetidas en la recuperación
 
-- Los 290 encabezados coincidieron en número, título y orden con el documento maquetado. Los 14 fragmentos HTML de rutas pasaron el analizador y la comprobación de identificadores. Se comprobó la sintaxis de los scripts.
-- Se probaron en el DOM los 115 desplegables, los 23 temas en proyección, los siete esquemas completos, seis casos del constructor de fórmulas, el entrenador oral y los cinco ejercicios de sucesión.
-- Se decodificaron las 28 imágenes y se comprobaron sus dimensiones, textos alternativos y destinos de ampliación. En navegador de escritorio se abrió el bloque IV y se desplegó la lámina de la fórmula, de 2752 × 1536 píxeles, mostrada a 962 × 537. En una ventana de 390 píxeles se inspeccionó el bloque III y se activó la proyección.
-- Los ocho episodios y la lista de Spotify devolvieron HTTP 200. El vídeo de presentación contiene vídeo H.264 y audio AAC. La disponibilidad HTTP no comprueba una reproducción completa.
-- La calculadora devolvió, para dos hermanos, segundo grado en línea colateral. El enlace complementario a la biblioteca universitaria devolvió HTTP 503 en dos intentos.
-- El corpus privado conserva 645 fragmentos de *El Derecho Romano como introducción al Derecho* y 259 de *Bases del sistema jurídico continental*. Incorpora 347 de *Lecciones* de 2027. Se cotejaron los títulos de los 285 apartados con pasaje propio. Otros cinco encabezados agrupan subepígrafes indexados.
-- Con el servidor local se probaron cinco peticiones HTTP. Las cuatro peticiones generativas contenían pasajes reales del corpus de 2027 y utilizaron un transporte simulado en el límite del proveedor. Se probaron el nombramiento del juez, las limitaciones del dominio, la posesión natural y los contratos literales. La respuesta docente sobre la fórmula se verificó por separado. Queda pendiente comprobar las respuestas de los modelos en un servicio de ensayo de Render.
+- Sintaxis de los scripts del navegador y del servidor correcta.
+- Las 14 rutas HTML se analizaron sin errores ni identificadores duplicados.
+- Los 290 encabezados coinciden con el manual en título, numeración y orden.
+- Se conservan los enlaces externos, comprobados por página.
+- Pruebas DOM satisfactorias de los siete bloques, sus desplegables, los 23 temas de proyección y los seis casos del constructor de fórmulas.
+- Las 28 imágenes transferidas conservan exactamente las huellas de la copia revisada.
 
-## Publicación y reversión
+## Commits de implementación
 
-1. Completar la transferencia de los cambios y verificar la rama remota. Revisar la vista previa y los enlaces de ampliación desde ambos tipos de dispositivo.
-2. En un servicio de ensayo separado de producción, instalar el corpus entregado privadamente como Secret File con el nombre `ulpiano_library.b64`. El servidor lo lee de `/etc/secrets/ulpiano_library.b64`. Comprobar la carga de 1251 fragmentos y las referencias de 2027 en una consulta a ULPianoIA y un ciclo de generación y resolución de caso.
-3. Tras autorización expresa, coordinar el despliegue del servidor con el cambio del secreto y la fusión en `main`. Revisar el despliegue de Netlify y la acción «Desplegar en UMU», que sincroniza por SFTP tras un push a la rama principal.
-4. Verificar los dos dominios y sus rutas históricas de descarga. En la copia de trabajo se retiraron dos textos docentes previamente versionados en la raíz y se añadieron reglas para bloquear sus rutas. Las copias ya desplegadas y el historial público requieren comprobación independiente.
-5. Conservar en privado el secreto anterior. Si fuera necesario revertir, restaurar conjuntamente el código de la versión anterior y su corpus.
+| Commit | Cambio |
+| --- | --- |
+| `a58c338` | Las 28 láminas definitivas y su integración. |
+| `f98c351` | Bloqueos de rutas históricas de descarga. |
+| `a7a2b6e` | Los 23 temas, mapa mental y retirada de respuestas precargadas. |
+| `066eb25` | Adaptación de los asistentes docentes. |
+
+## Pendientes
+
+- Revisar una vista previa navegable estable.
+- Verificar las herramientas de IA con los proveedores reales en un servicio de ensayo.
+- Comprobar el enlace complementario a la biblioteca universitaria que anteriormente devolvió HTTP 503.
+- `manual.txt` y `manual1.txt` siguen presentes en el repositorio. Sus rutas web quedan bloqueadas; retirarlos de la versión actual requiere autorización adicional tras el rechazo de la revisión automática. Su historial no se ha modificado.
+
+## Publicación
+
+La publicación definitiva requiere autorización expresa del titular. Después del ensayo y la revisión, fusionar la rama en `main`, comprobar los mecanismos existentes de Netlify y de sincronización institucional y verificar ambos dominios. Revertir los commits correspondientes si fuera necesario.
