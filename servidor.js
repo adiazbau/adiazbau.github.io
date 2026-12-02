@@ -12,8 +12,6 @@ const app = express();
 const port = process.env.PORT || 3000;
 
 // Variables globales de datos
-let manualJson = [];
-let indiceJson = [];
 let digestoJson = []; 
 
 // --- 1. CACHÉ ESTÁTICA (MODO DEMO) ---
@@ -106,7 +104,18 @@ app.use(helmet({
 app.set('trust proxy', 1);
 
 // Impedir que un Secret File de Render sea servido accidentalmente.
-app.use((req,res,next)=>{if (/\.(?:b64|gz|pdf|docx)$/i.test(req.path)) return res.status(404).end();next();});
+app.use((req, res, next) => {
+    let pathname;
+    try {
+        pathname = decodeURIComponent(req.path);
+    } catch {
+        return res.sendStatus(400);
+    }
+    if (/\.(?:b64|gz|pdf|docx)$/i.test(pathname) || /\/manual1?\.(?:txt|json)$/i.test(pathname)) {
+        return res.status(404).end();
+    }
+    next();
+});
 app.use(express.static(__dirname, {dotfiles:'deny'}));
 
 const limiter = rateLimit({
@@ -302,40 +311,6 @@ async function callGeminiWithRetries(payload, feature = 'general', providerPriva
 }
 
 // --- BÚSQUEDA ---
-function getContextoRelevante(termino) {
-    if (!termino || !manualJson.length) return '';
-    const termClean = normalizarTexto(termino);
-    const tokens = termClean.split(/\s+/).filter(t => t.length > 3);
-    if (tokens.length === 0) tokens.push(termClean);
-
-    if (termClean.includes('posesion')) {
-        return `MANUAL: La posesión es un hecho protegido por interdictos. La protección abarca a cualquier poseedor (civil o natural), salvo a los detentadores (arrendatario, depositario).`;
-    }
-
-    const matches = [];
-    for (const item of manualJson) {
-        let score = 0;
-        const itemTerm = item.termino ? normalizarTexto(item.termino) : "";
-        const itemDef = item.definicion ? normalizarTexto(item.definicion) : "";
-
-        if (itemTerm.includes(termClean)) score += 100;
-        if (itemDef.includes(termClean)) score += 50;
-        tokens.forEach(t => {
-            if (itemTerm.includes(t)) score += 20;
-            if (itemDef.includes(t)) score += 10;
-        });
-
-        if (score > 0) {
-            matches.push({
-                texto: `[${item.termino}]: ${item.definicion}`,
-                score: score
-            });
-        }
-    }
-    const mejoresFragmentos = matches.sort((a, b) => b.score - a.score).slice(0, 5);
-    return mejoresFragmentos.map(m => m.texto).join("\n\n");
-}
-
 const buscarDigesto = (term) => {
     if (!term || !digestoJson.length) return [];
     const termClean = normalizarTexto(term);
@@ -366,36 +341,6 @@ const buscarDigesto = (term) => {
     return matches.sort((a, b) => b.score - a.score).slice(0, 8);
 };
 
-function buscarPagina(termino) {
-    if (!termino || !indiceJson.length) return { pagina: null, titulo: null };
-    const termClean = normalizarTexto(termino);
-    const tokens = termClean.split(/\s+/).filter(t => t.length > 3); 
-    if (tokens.length === 0) tokens.push(termClean);
-
-    let mejorMatch = null;
-    let maxScore = 0;
-    indiceJson.forEach(item => {
-        let score = 0;
-        const tituloLower = normalizarTexto(item.titulo);
-        if (tituloLower.includes(termClean)) score += 100;
-        tokens.forEach(t => {
-            if (tituloLower.includes(t)) score += 10;
-        });
-        if (item.palabrasClave && Array.isArray(item.palabrasClave)) {
-             if (item.palabrasClave.some(k => normalizarTexto(k) === termClean)) score += 50;
-             tokens.forEach(t => {
-                 if (item.palabrasClave.some(k => normalizarTexto(k).includes(t))) score += 5;
-             });
-        }
-        if (score > maxScore) {
-            maxScore = score;
-            mejorMatch = item;
-        }
-    });
-    if (mejorMatch && maxScore > 0) return { pagina: mejorMatch.pagina, titulo: mejorMatch.titulo };
-    return { pagina: null, titulo: null }; 
-}
-
 // --- ENDPOINTS ---
 
 function testProvider(req){const v=req.get('x-test-provider');return validAdminToken(req)&&['gemini','openai'].includes(v)?v:null;}
@@ -404,19 +349,12 @@ app.post('/api/consulta', async (req, res) => {
     try {
         const { tipo, termino, currentCaseText } = req.body;
         
-        if (tipo === 'resolver' && currentCaseText && !biblioteca.search('fórmula').sources.length) {
-            const txt = normalizarTexto(currentCaseText);
-            const key = txt.substring(0, 50);
-            if (txt.includes("hurto") && DEMO_CACHE["hurto"]) return res.json({ respuesta: DEMO_CACHE["hurto"].respuesta });
-            if (MEMORIA_DINAMICA.has(key)) return res.json({ respuesta: MEMORIA_DINAMICA.get(key) });
-        }
-
-        if (!biblioteca.search('fórmula').sources.length) return res.status(503).json({error:'PRIVATE_LIBRARY_NOT_READY',message:'Las fuentes docentes todavía no están configuradas.'});
+        if (!biblioteca.ready()) return res.status(503).json({error:'PRIVATE_LIBRARY_NOT_READY',message:'Las fuentes docentes todavía no están configuradas.'});
         const terminoBusqueda = (tipo === 'resolver' && currentCaseText) ? currentCaseText : termino;
         const terminoNormalizado = terminoBusqueda ? terminoBusqueda.substring(0, 100) : ''; 
         
         const docs=biblioteca.search(terminoBusqueda||'');
-        const contextoFinal=docs.context || getContextoRelevante(termino||'');
+        const contextoFinal=docs.context;
         const coincidencias = buscarDigesto(terminoNormalizado); 
         let bloqueDigesto = coincidencias.length > 0 
             ? coincidencias.map(c => `FUENTE LOCAL (${c.cita}): "${c.latin}" (${c.espanol})`).join("\n")
@@ -424,7 +362,7 @@ app.post('/api/consulta', async (req, res) => {
 
         const instruccionesSeguridad = `
         REGLAS DE RESOLUCIÓN:
-        1. Basa tu fallo prioritariamente en el DIGESTO LOCAL y el CONTEXTO aportados. Prioriza Lecciones de Derecho Romano (2026) en cuestiones de programa.
+        1. Basa tu fallo prioritariamente en el DIGESTO LOCAL y el CONTEXTO aportados. Prioriza Lecciones de Derecho Romano (2027) en cuestiones de programa. Al resolver cuestiones sobre la fórmula, la intentio contiene la base fáctica o jurídica de la pretensión y la condemnatio expresa lo pedido y faculta al juez para condenar o absolver.
         2. Si las fuentes no cubren el caso, utiliza principios generales del Derecho Romano.
         3. Tienes terminantemente prohibido inventar fuentes concretas. NO generes bibliografía ficticia ni cites juristas o numeraciones (D.x.x) que no estén en el bloque de fuentes.
         `;
@@ -481,42 +419,40 @@ app.post('/api/buscar-pagina', (req, res) => {
 // Los modelos equiparaban erróneamente la condemnatio a la sentencia.
 // Solo se aplica a consultas específicamente sobre la distribución
 // intentio / condemnatio o el lugar de la pretensión en la fórmula.
-function respuestaVerificadaFormula(pregunta) {
+function respuestaVerificadaFormula(pregunta, fuentes) {
     const q=normalizarTexto(String(pregunta||''));
     const a=q.includes('intentio');
     const b=q.includes('condemnatio');
     const pret=q.includes('pretension')||q.includes('petitum')||q.includes('suplico');
     const formula=q.includes('formula')||q.includes('formulario');
     const especifica=(a&&b)||(pret&&formula)||(pret&&(a||b))||(b&&(q.includes('sentencia')||q.includes('fallo')));
-    if(!especifica)return null;
+    const referencia=fuentes.find(f=>f.obra==='Lecciones de Derecho Romano' && f.edicion==='2027' && /^7\.7\.1\b/.test(f.epigrafe));
+    if(!especifica || !referencia)return null;
     return {
         respuesta: 'En el procedimiento formulario deben distinguirse las dos cláusulas de la fórmula, que el pretor fija en la fase in iure, de la sentencia que el iudex dicta posteriormente en la fase apud iudicem.\n\n'
         + '1. Intentio: contiene la base fáctica o jurídica de la pretensión del actor y delimita aquello que debe quedar acreditado. En términos procesales modernos, guarda relación con la fundamentación de la demanda (causa petendi).\n\n'
         + '2. Condemnatio: es una cláusula de la fórmula que expresa la petición condenatoria del actor (petitum o suplico) y autoriza al juez a condenar o absolver si se cumplen las condiciones fijadas. No es el fallo de la sentencia. La sentencia la dicta después el iudex, de conformidad con la fórmula.\n\n'
         + 'Por tanto, la intentio no contiene simultáneamente la causa de pedir y el suplico; ni debe confundirse la condemnatio con la sentencia. La doctrina tradicional utiliza en ocasiones el término «pretensión» para la intentio, pero la distinción anterior es la que se sigue en los manuales de esta asignatura.',
         moderno: 'En el proceso civil actual, la demanda distingue entre la fundamentación fáctico-jurídica y el suplico. El fallo es un acto posterior del órgano judicial, que debe respetar la congruencia con lo pedido. En la comparación funcional propuesta en esta asignatura, la intentio se vincula con la fundamentación y la condemnatio con el suplico, nunca directamente con el fallo.',
-        pagina:67,
-        titulo:'El proceso formulario (fase in iure)',
-        notaPagina:'Lecciones (2026), tema 7, § 7.7.1, p. 67',
+        pagina:referencia.pagina,
+        titulo:referencia.epigrafe,
+        notaPagina:null,
         proveedor:'docente',
         modelo:'explicación revisada',
-        fuentes:[
-            {obra:'Lecciones de Derecho Romano',edicion:'2026',tema:'7',epigrafe:'7.7.1 Partes Principales (Ordinarias)',pagina:67},
-            {obra:'El Derecho Romano como introducción al Derecho',edicion:'2023',tema:'8',epigrafe:'Partes más importantes de la fórmula',pagina:124}
-        ]
+        fuentes:[referencia]
     };
 }
 
 app.post('/api/consulta-unificada', async (req, res) => {
     try {
         const { termino } = req.body;
-        const respuestaDocente=respuestaVerificadaFormula(termino);
-        if(respuestaDocente) return res.json(respuestaDocente);
         const termLower = termino ? normalizarTexto(termino) : "";
         const docs=biblioteca.search(termino);
         const pagInfo=docs.topic||{pagina:null,titulo:null};
 
-        if (biblioteca.search('fórmula').sources.length===0) return res.status(503).json({error:'PRIVATE_LIBRARY_NOT_READY',message:'Las fuentes docentes todavía no están configuradas.'});
+        if (!biblioteca.ready()) return res.status(503).json({error:'PRIVATE_LIBRARY_NOT_READY',message:'Las fuentes docentes todavía no están configuradas.'});
+        const respuestaDocente=respuestaVerificadaFormula(termino,docs.sources);
+        if(respuestaDocente) return res.json(respuestaDocente);
         if (!docs.sources.length && DEMO_CACHE[termLower]) {
             const data = DEMO_CACHE[termLower].json;
             return res.json({
@@ -537,7 +473,7 @@ app.post('/api/consulta-unificada', async (req, res) => {
         }
 
         const terminoNormalizado = termino ? termino.toLowerCase().trim() : '';
-        const contextoManual=docs.context||getContextoRelevante(terminoNormalizado);
+        const contextoManual=docs.context;
         const coincidencias = buscarDigesto(terminoNormalizado);
         let digestoTxt = coincidencias.length > 0 
             ? coincidencias.map(c => `CITA: (${c.cita}) "${c.latin}"`).join('\n')
@@ -546,11 +482,11 @@ app.post('/api/consulta-unificada', async (req, res) => {
         const prompt = `
 Eres un académico riguroso de Derecho Romano.
 Define y explica objetivamente el concepto: "${termino}".
-CONTEXTO DOCENTE RECUPERADO (Lecciones de Derecho Romano 2026 es prioritario; Introducción 2023 amplía; Bases del sistema jurídico continental 2026 compara): ${contextoManual || "No hay contexto documental disponible."}
+CONTEXTO DOCENTE RECUPERADO (Lecciones de Derecho Romano 2027 es prioritario; Introducción 2023 amplía; Bases del sistema jurídico continental 2026 compara): ${contextoManual || "No hay contexto documental disponible."}
 FUENTES DIGESTO: ${digestoTxt || "No hay fuentes del Digesto disponibles."}
 
 INSTRUCCIONES Y REGLAS:
-1. Da prioridad a Lecciones de Derecho Romano (2026) y sus fragmentos recuperados, contrasta la ampliación de El Derecho Romano como introducción al Derecho (2023) y usa Bases del sistema jurídico continental (2026) únicamente para conexiones contemporáneas. Nunca atribuyas páginas o fuentes no verificadas; distingue discrepancias doctrinales sin ocultarlas. Si el contexto no cubre la consulta, reconoce el límite y utiliza principios generales con cautela.
+1. Da prioridad a Lecciones de Derecho Romano (2027) y sus fragmentos recuperados, contrasta la ampliación de El Derecho Romano como introducción al Derecho (2023) y usa Bases del sistema jurídico continental (2026) únicamente para conexiones contemporáneas. Nunca atribuyas páginas o fuentes no verificadas; distingue discrepancias doctrinales sin ocultarlas. Si el contexto no cubre la consulta, reconoce el límite y utiliza principios generales con cautela.
 2. Prohibición total de inventar fuentes concretas o bibliografía ficticia. 
 3. ESTILO ESTRICTO: Ve directamente al grano. Tienes totalmente prohibido usar saludos, introducciones teatrales o frases como "Bienvenido a la cátedra" o "Según el manual de la asignatura". Sé conciso, objetivo y estructurado (usa listas o encabezados si ayuda a la claridad).
 4. Redacta la respuesta utilizando exclusivamente vocabulario y gramática de España.
@@ -602,8 +538,6 @@ app.get('/', (req, res) => {
 
 const startServer = async () => {
     try {
-        manualJson = JSON.parse(await fs.readFile('manual.json', 'utf-8'));
-        indiceJson = JSON.parse(await fs.readFile('indice.json', 'utf-8'));
         biblioteca.load();
         try {
             digestoJson = JSON.parse(await fs.readFile('digesto_traducido_final.json', 'utf-8'));
