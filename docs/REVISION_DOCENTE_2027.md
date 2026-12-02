@@ -78,7 +78,11 @@ Cada lámina procede de una imagen distinta del DOCX definitivo. Los WebP de la 
 - Revisión docente por el titular de la vista previa disponible.
 - Verificar las herramientas de IA con los proveedores reales en un servicio de ensayo.
 - Comprobar el enlace complementario a la biblioteca universitaria que anteriormente devolvió HTTP 503.
-- `manual.txt` y `manual1.txt` siguen presentes en el repositorio. Sus rutas web quedan bloqueadas; retirarlos de la versión actual requiere autorización adicional tras el rechazo de la revisión automática. Su historial no se ha modificado.
+
+
+## Retirada autorizada de archivos históricos
+
+Con autorización expresa de Adolfo del 2 de diciembre de 2026 se han retirado `manual.txt` y `manual1.txt` de esta rama. Se conservan el historial y los bloqueos de sus rutas web. No se encontraron referencias activas a esos archivos en el HTML docente ni en el servidor actual. No se ha modificado `main` ni solicitado un despliegue en producción.
 
 ## Publicación
 
