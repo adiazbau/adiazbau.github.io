@@ -265,9 +265,10 @@
         }
         const cargaCatalogo = Promise.all([
             fetch('catalogo.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Catálogo no disponible');return r.json();}),
-            fetch('catalogo-vinculos.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Vínculos no disponibles');return r.json();}).catch(()=>({enlaces:{}}))
-        ]).then(([data,mapa]) => {
-                data = data.map((o,i)=>({...o,...mapa.enlaces[String(i)]}));
+            fetch('catalogo-vinculos.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Vínculos no disponibles');return r.json();}).catch(()=>({enlaces:{}})),
+            fetch('catalogo-adicional.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Ampliación no disponible');return r.json();}).catch(()=>[])
+        ]).then(([data,mapa,adicionales]) => {
+                data = data.map((o,i)=>({...o,...mapa.enlaces[String(i)]})).concat(adicionales);
                 if (!Array.isArray(data)) throw new Error('Formato de catálogo inválido');
                 const obras = new Map();
                 data.forEach(obra => {
@@ -417,7 +418,7 @@
             const inicio=pagina*PAGE_SIZE;
             for (const {obra,equivalente} of resultados.slice(inicio,inicio+PAGE_SIZE)) {
                 const tarjeta=document.createElement('article'); tarjeta.className='tarjeta';
-                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h); if(equivalente){const nota=document.createElement('small');nota.textContent='Coincidencia terminológica relacionada: '+equivalente;tarjeta.append(nota);}
+                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h); if(obra.origen){const aviso=document.createElement('small');aviso.textContent=obra.origen;tarjeta.append(aviso);} if(equivalente){const nota=document.createElement('small');nota.textContent='Coincidencia terminológica relacionada: '+equivalente;tarjeta.append(nota);}
                 const p=document.createElement('p'); p.textContent=(obra.autor||'Autor no identificado')+' ('+(obra.ano||'año no identificado')+')'; tarjeta.append(p);
                 for (const [etiqueta,valor] of [['Materia',obra.tematica],['Fuentes',obra.fuentes],['Resumen',obra.resumen]]) {
                     if (!valor || valor==='No identificado') continue;
