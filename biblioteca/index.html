@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Biblioteca de Ulpiano | Universidad de Murcia</title>
     <style>
+        .hero-section {padding-top:18px!important} .tarjeta details {padding:5px 0;border-bottom:1px solid #eee} .tarjeta h4{margin:0;color:#222} .tarjeta p{margin:8px 0} .filtros-pildora{margin-bottom:18px!important} #paginacion button{padding:9px 16px;border:1px solid #bbb;border-radius:6px;background:white;cursor:pointer} #paginacion button:disabled{opacity:.45;cursor:default} @media(max-width:600px){.caja-busqueda-gigante input{min-width:0;width:100%;padding:12px} header{padding:12px} header h1{font-size:1.35rem} .layout-resultados{grid-template-columns:1fr!important}}
         :root {
             --rojo-umu: #c60c30;
             --azul-ebsco: #005a9e;
@@ -122,7 +123,7 @@
         </div>
 
         <p id="estadoCatalogo" role="status" style="font-size:.9rem;color:#555">Cargando catálogo bibliográfico…</p>
-        <p style="font-size:.9rem"><a id="buscarFondo" href="#" target="_blank" rel="noopener noreferrer">Buscar también en el repositorio institucional de OneDrive (acceso UMU)</a></p>
+        <p style="font-size:.9rem"><a id="buscarFondo" href="#" target="_blank" rel="noopener noreferrer">Buscar en toda la Biblioteca Jurídica de OneDrive (acceso UMU)</a></p>
         <div class="filtros-pildora">
             <input type="radio" id="f-ambos" name="modoBusca" value="ambos">
             <label for="f-ambos">Búsqueda Total</label>
@@ -247,7 +248,9 @@
 
     <script>
         const RUTA_REAL_ONEDRIVE = "https://univmurcia-my.sharepoint.com/my?id=%2Fpersonal%2Fadiaz-bautista_um_es%2FDocuments%2FBiblioteca%20Juridica%2FRepositorio_Doctorandos";
-        const RUTA_FONDO = RUTA_REAL_ONEDRIVE;
+        const RUTA_FONDO = RUTA_REAL_ONEDRIVE.replace(/%2FRepositorio_Doctorandos$/, '');
+        
+
         let catalogo = [];
         let errorCatalogo = false;
         let cargado = false;
@@ -256,20 +259,18 @@
         function campos(obra) {
             return [obra.titulo, obra.autor, obra.ano, obra.tematica, obra.resumen, obra.fuentes,
                 obra.tematica_breve, obra.resumen_breve, obra.nuevo_name, obra.nuevo_nombre, obra.archivo_original,
-                obra.editorial, obra.revista, obra.isbn, obra.doi].filter(Boolean).join(' ');
+                obra.editorial, obra.revista, obra.isbn, obra.doi, obra.ruta_onedrive].filter(Boolean).join(' ');
         }
-        const cargaCatalogo = fetch('catalogo.json', {cache:'no-cache'})
-            .then(response => { if (!response.ok) throw new Error('No se encontró el catálogo'); return response.json(); })
-            .then(data => {
+        const cargaCatalogo = fetch('catalogo.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Catálogo no disponible');return r.json();}).then(data => {
                 if (!Array.isArray(data)) throw new Error('Formato de catálogo inválido');
                 const obras = new Map();
                 data.forEach(obra => {
-                    const clave = JSON.stringify([obra.titulo, obra.autor, obra.ano, obra.nuevo_name, obra.nuevo_nombre, obra.archivo_original, obra.resumen, obra.fuentes, obra.tematica]);
-                    if (!obras.has(clave)) obras.set(clave, {...obra, indice:normalizarTexto(campos(obra))});
+                    const clave = obra.grupo_contenido ? 'contenido:'+obra.grupo_contenido+':'+normalizarTexto([obra.titulo,obra.autor,obra.ano].join('|')) : JSON.stringify([obra.titulo, obra.autor, obra.ano, obra.nuevo_name, obra.nuevo_nombre, obra.archivo_original, obra.resumen, obra.fuentes, obra.tematica]);
+                    if (!obras.has(clave)) obras.set(clave, {...obra, indice:normalizarTexto(campos(obra))}); else obras.get(clave).indice += ' '+normalizarTexto(campos(obra));
                 });
                 catalogo = [...obras.values()];
                 cargado = true;
-                document.getElementById('estadoCatalogo').textContent = catalogo.length.toLocaleString('es-ES') + ' fichas del catálogo local · No es un índice de texto completo';
+                document.getElementById('estadoCatalogo').textContent = catalogo.length.toLocaleString('es-ES') + ' fichas bibliográficas · búsqueda adicional en OneDrive · no es texto completo';
             }).catch(() => {
                 errorCatalogo = true;
                 document.getElementById('estadoCatalogo').textContent = 'No se pudo cargar el catálogo. Puede consultar OneDrive.';
@@ -375,7 +376,7 @@
                 }
                 const nombres=[obra.nuevo_name,obra.nuevo_nombre,obra.archivo_original].filter(n=>typeof n==='string' && n.trim() && !/^no identificado$/i.test(n.trim()));
                 const nombre=nombres[0] || obra.titulo || '';
-                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=urlFondo(nombre); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent='Localizar documento en OneDrive · UMU'; tarjeta.append(enlace);
+                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=urlFondo(nombre); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent='Buscar documento en OneDrive · UMU'; tarjeta.append(enlace);
                 contenedor.append(tarjeta);
             }
             const total=Math.ceil(resultados.length/PAGE_SIZE);
