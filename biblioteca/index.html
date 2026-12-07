@@ -102,11 +102,11 @@
     </header>
 
     <div class="hero-section">
-        <h2>¿Qué concepto desea investigar?</h2>
-        <p>Busque en nuestra base de datos doctrinal, consulte a la inteligencia artificial o acceda a su cuaderno de trabajo interactivo.</p>
+        <h2>¿Qué obra, autor o concepto desea investigar?</h2>
+        <p>Localice bibliografía jurídica, consulte a UlpianoIA o acceda al Inventario Maestro. Los documentos se consultan mediante el acceso institucional de la UMU.</p>
         
         <a href="https://notebooklm.google.com/notebook/7984d1ca-0bfe-4df1-a3b4-f875f9af3a22" target="_blank" class="notebook-btn-hero">
-            ✨ Chat con IA (NotebookLM)
+            ✨ Inventario Maestro · NotebookLM
         </a>
         
         <div style="margin-bottom: 25px;">
@@ -117,16 +117,18 @@
         </div>
 
         <div class="caja-busqueda-gigante">
-            <input type="text" id="cajaUnificada" placeholder="Ej. Fictio legis, Culpa levissima, Mancipatio..." onkeypress="if(event.key === 'Enter') ejecutarBusquedaGlobal()">
+            <input type="text" id="cajaUnificada" placeholder="Autor, título, año, materia o fuente romana…" onkeypress="if(event.key === 'Enter') ejecutarBusquedaGlobal()">
             <button onclick="ejecutarBusquedaGlobal()">Buscar</button>
         </div>
 
+        <p id="estadoCatalogo" role="status" style="font-size:.9rem;color:#555">Cargando catálogo bibliográfico…</p>
+        <p style="font-size:.9rem"><a id="buscarFondo" href="#" target="_blank" rel="noopener noreferrer">Buscar también en el repositorio institucional de OneDrive (acceso UMU)</a></p>
         <div class="filtros-pildora">
             <input type="radio" id="f-ambos" name="modoBusca" value="ambos">
             <label for="f-ambos">Búsqueda Total</label>
             
-            <input type="radio" id="f-doc" name="modoBusca" value="doctrina">
-            <label for="f-doc">Solo Doctrina (PDF)</label>
+            <input type="radio" id="f-doc" name="modoBusca" value="doctrina" checked>
+            <label for="f-doc">Catálogo bibliográfico</label>
             
             <input type="radio" id="f-ia" name="modoBusca" value="ulpiano">
             <label for="f-ia">Solo UlpianoIA</label>
@@ -148,6 +150,7 @@
             <h3>📚 Doctrina Localizada</h3>
             <div class="contador" id="contadorResultados">Esperando consulta...</div>
             <div class="lista-tarjetas" id="contenedorResultados"></div>
+            <div id="paginacion" style="display:flex;gap:12px;align-items:center;justify-content:center;margin:20px 0;flex-wrap:wrap"></div>
         </div>
     </div>
 
@@ -212,9 +215,9 @@
             
             <p>Bienvenido a la plataforma integrada de investigación romanística. Dependiendo de tu fase de estudio, debes utilizar la herramienta adecuada:</p>
             
-            <h4 style="color: var(--azul-ebsco); margin-bottom: 5px;">1. Solo Doctrina (Búsqueda de PDF)</h4>
-            <p style="margin-top: 0; font-size: 0.95rem;"><strong>Para qué sirve:</strong> Para localizar y descargar la bibliografía del repositorio privado de la Universidad.<br>
-            <strong>Cómo usar:</strong> Selecciona la píldora "Solo Doctrina", escribe tu concepto y pulsa buscar. Obtendrás las fichas y el botón para descargar el PDF original.</p>
+            <h4 style="color: var(--azul-ebsco); margin-bottom: 5px;">1. Catálogo bibliográfico</h4>
+            <p style="margin-top: 0; font-size: 0.95rem;"><strong>Para qué sirve:</strong> Para localizar fichas del catálogo y consultar las obras mediante el acceso institucional de la UMU.<br>
+            <strong>Cómo usar:</strong> Selecciona "Catálogo bibliográfico", escribe tu concepto y pulsa buscar. Obtendrás fichas paginadas y enlaces de búsqueda en OneDrive. Si una obra no figura, utiliza la búsqueda en el repositorio institucional.</p>
 
             <h4 style="color: var(--azul-ebsco); margin-bottom: 5px;">2. Solo UlpianoIA (El Oráculo Clásico)</h4>
             <p style="margin-top: 0; font-size: 0.95rem;"><strong>Para qué sirve:</strong> Para obtener definiciones rápidas, naturaleza jurídica y la evolución dogmática basada en fuentes primarias.<br>
@@ -244,24 +247,41 @@
 
     <script>
         const RUTA_REAL_ONEDRIVE = "https://univmurcia-my.sharepoint.com/my?id=%2Fpersonal%2Fadiaz-bautista_um_es%2FDocuments%2FBiblioteca%20Juridica%2FRepositorio_Doctorandos";
+        const RUTA_FONDO = RUTA_REAL_ONEDRIVE;
         let catalogo = [];
         let errorCatalogo = false;
-
-        fetch('catalogo.json')
-            .then(response => { if (!response.ok) throw new Error("No se encontró el archivo"); return response.json(); })
+        let cargado = false;
+        const PAGE_SIZE = 25;
+        let resultados = [], pagina = 0;
+        function campos(obra) {
+            return [obra.titulo, obra.autor, obra.ano, obra.tematica, obra.resumen, obra.fuentes,
+                obra.tematica_breve, obra.resumen_breve, obra.nuevo_name, obra.nuevo_nombre, obra.archivo_original,
+                obra.editorial, obra.revista, obra.isbn, obra.doi].filter(Boolean).join(' ');
+        }
+        const cargaCatalogo = fetch('catalogo.json', {cache:'no-cache'})
+            .then(response => { if (!response.ok) throw new Error('No se encontró el catálogo'); return response.json(); })
             .then(data => {
-                const obrasUnicas = new Map();
+                if (!Array.isArray(data)) throw new Error('Formato de catálogo inválido');
+                const obras = new Map();
                 data.forEach(obra => {
-                    const tituloLimpio = normalizarTexto(obra.titulo || "");
-                    const autorLimpio = normalizarTexto(obra.autor || "");
-                    const claveUnica = tituloLimpio + "_" + autorLimpio;
-                    if (!obrasUnicas.has(claveUnica)) obrasUnicas.set(claveUnica, obra);
+                    const clave = JSON.stringify([obra.titulo, obra.autor, obra.ano, obra.nuevo_name, obra.nuevo_nombre, obra.archivo_original, obra.resumen, obra.fuentes, obra.tematica]);
+                    if (!obras.has(clave)) obras.set(clave, {...obra, indice:normalizarTexto(campos(obra))});
                 });
-                catalogo = Array.from(obrasUnicas.values());
-            }).catch((err) => {
-                console.error("Error al cargar catalogo.json:", err);
+                catalogo = [...obras.values()];
+                cargado = true;
+                document.getElementById('estadoCatalogo').textContent = catalogo.length.toLocaleString('es-ES') + ' fichas del catálogo local · No es un índice de texto completo';
+            }).catch(() => {
                 errorCatalogo = true;
+                document.getElementById('estadoCatalogo').textContent = 'No se pudo cargar el catálogo. Puede consultar OneDrive.';
             });
+        function urlFondo(termino) {
+            return RUTA_FONDO + (termino ? '&q=' + encodeURIComponent(termino) : '');
+        }
+        const enlaceFondo = document.getElementById('buscarFondo');
+        const caja = document.getElementById('cajaUnificada');
+        function actualizarEnlace() { enlaceFondo.href = urlFondo(caja.value.trim()); }
+        caja.addEventListener('input', actualizarEnlace);
+        actualizarEnlace();
 
         function abrirGuia(event) { event.preventDefault(); document.getElementById('modalGuia').style.display = 'block'; }
         function cerrarGuia() { document.getElementById('modalGuia').style.display = 'none'; }
@@ -314,42 +334,55 @@
             return !texto ? "" : String(texto).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
         }
 
-        function filtrarCatalogo(textoBusqueda) {
+        let versionBusqueda = 0;
+        async function filtrarCatalogo(textoBusqueda) {
+            const version = ++versionBusqueda;
+            const contador = document.getElementById('contadorResultados');
+            contador.textContent = 'Cargando catálogo…';
+            await cargaCatalogo;
+            if (version !== versionBusqueda) return;
+            if (errorCatalogo || !cargado) {
+                contador.textContent = 'Catálogo no disponible. Utilice la búsqueda institucional en OneDrive.';
+                document.getElementById('contenedorResultados').replaceChildren();
+                document.getElementById('paginacion').replaceChildren();
+                return;
+            }
+            const terminos = normalizarTexto(textoBusqueda).split(' ').filter(Boolean);
+            const frase = terminos.join(' ');
+            resultados = terminos.length ? catalogo.filter(o => terminos.every(t => o.indice.includes(t))).map(o => ({
+                obra:o, score: (normalizarTexto(o.titulo).includes(frase)?12:0)+(normalizarTexto(o.autor).includes(frase)?10:0)+terminos.reduce((n,t)=>n+(normalizarTexto(o.titulo).includes(t)?4:0)+(normalizarTexto(o.autor).includes(t)?3:0),0)
+            })).sort((a,b)=>b.score-a.score || String(a.obra.titulo||'').localeCompare(String(b.obra.titulo||''),'es')) : [];
+            pagina=0;
+            renderResultados();
+        }
+        function renderResultados() {
             const contenedor = document.getElementById('contenedorResultados');
             const contador = document.getElementById('contadorResultados');
-            
-            if (errorCatalogo) {
-                contador.innerText = "⚠️ Error de conexión";
-                contenedor.innerHTML = '<div style="background-color:#ffebee; color:#c60c30; padding:15px; border-radius:8px; border-left: 5px solid #c60c30;"><strong>No se pudo leer la base de datos local.</strong><br>Debes subir los archivos a tu servidor web para que funcione.</div>';
-                return;
+            const nav = document.getElementById('paginacion');
+            contenedor.replaceChildren(); nav.replaceChildren();
+            contador.textContent = resultados.length.toLocaleString('es-ES') + ' fichas encontradas en el catálogo local';
+            if (!resultados.length) {
+                const p=document.createElement('p'); p.textContent='Sin coincidencias en el catálogo local. Pruebe la búsqueda en el repositorio institucional de OneDrive.'; contenedor.append(p); return;
             }
-
-            const terminos = normalizarTexto(textoBusqueda).split(' '); 
-            const filtrados = catalogo.filter(obra => {
-                const cadenaLimpia = normalizarTexto(`${obra.titulo || ''} ${obra.autor || ''} ${obra.tematica || ''} ${obra.resumen || ''}`);
-                return terminos.every(t => cadenaLimpia.includes(t));
-            });
-
-            contador.innerText = `Obras encontradas: ${filtrados.length}`;
-            contenedor.innerHTML = '';
-
-            if (filtrados.length === 0) {
-                contenedor.innerHTML = '<p style="color:#666; font-style:italic;">No se han encontrado resultados en la base de datos local.</p>';
-                return;
+            const inicio=pagina*PAGE_SIZE;
+            for (const {obra} of resultados.slice(inicio,inicio+PAGE_SIZE)) {
+                const tarjeta=document.createElement('article'); tarjeta.className='tarjeta';
+                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h);
+                const p=document.createElement('p'); p.textContent=(obra.autor||'Autor no identificado')+' ('+(obra.ano||'año no identificado')+')'; tarjeta.append(p);
+                for (const [etiqueta,valor] of [['Materia',obra.tematica],['Fuentes',obra.fuentes],['Resumen',obra.resumen]]) {
+                    if (!valor || valor==='No identificado') continue;
+                    const detalle=document.createElement('details'); const titulo=document.createElement('summary'); titulo.textContent=etiqueta; const texto=document.createElement('p'); texto.textContent=valor; detalle.append(titulo,texto); tarjeta.append(detalle);
+                }
+                const nombres=[obra.nuevo_name,obra.nuevo_nombre,obra.archivo_original].filter(n=>typeof n==='string' && n.trim() && !/^no identificado$/i.test(n.trim()));
+                const nombre=nombres[0] || obra.titulo || '';
+                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=urlFondo(nombre); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent='Localizar documento en OneDrive · UMU'; tarjeta.append(enlace);
+                contenedor.append(tarjeta);
             }
-
-            filtrados.slice(0, 50).forEach(obra => {
-                const nombreArchivo = obra.nuevo_nombre || obra.archivo_original || "";
-                const tarjeta = document.createElement('div');
-                tarjeta.className = 'tarjeta';
-                tarjeta.innerHTML = `
-                    <h4 style="margin:0 0 5px 0; color:#111; font-size:1.1rem;">${obra.titulo || 'Sin título'}</h4>
-                    <p style="font-size:0.9rem; color:#666; margin-bottom:10px;"><strong>${obra.autor || 'Autor desconocido'}</strong> (${obra.ano || '-'})</p>
-                    <p style="font-size:0.9rem; margin-bottom:15px; line-height:1.4;">${obra.resumen ? obra.resumen.substring(0,150) + '...' : 'Sin resumen disponible.'}</p>
-                    <button class="btn-onedrive" onclick="window.open('${RUTA_REAL_ONEDRIVE}&q=${encodeURIComponent(nombreArchivo)}', '_blank')">Descargar PDF</button>
-                `;
-                contenedor.appendChild(tarjeta);
-            });
+            const total=Math.ceil(resultados.length/PAGE_SIZE);
+            const anterior=document.createElement('button'); anterior.textContent='Anterior'; anterior.disabled=pagina===0; anterior.onclick=()=>{pagina--;renderResultados();};
+            const siguiente=document.createElement('button'); siguiente.textContent='Siguiente'; siguiente.disabled=pagina>=total-1; siguiente.onclick=()=>{pagina++;renderResultados();};
+            const estado=document.createElement('span'); estado.textContent='Página '+(pagina+1)+' de '+total;
+            nav.append(anterior,estado,siguiente);
         }
 
         async function consultarUlpiano(termino) {
