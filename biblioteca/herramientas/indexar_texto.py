@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Índice local privado de PDF de la Biblioteca de Ulpiano. No subir la BD a GitHub."""
-import argparse, hashlib, os, pathlib, sqlite3, subprocess, sys
+import argparse, os, pathlib, sqlite3, subprocess, shutil
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--raiz',type=pathlib.Path,default=pathlib.Path('/mnt/Datos/OneDrive/Biblioteca Juridica'))
@@ -15,8 +15,11 @@ def main():
         for path, in db.execute('SELECT ruta FROM texto WHERE texto MATCH ? ORDER BY rank LIMIT 50',(' AND '.join('"'+w+'"' for w in terms),)):print(path)
         return
     if not a.raiz.is_dir():p.error('No existe la carpeta de origen')
+    if not shutil.which('pdftotext'):p.error('Falta pdftotext; instala poppler-utils')
+    if a.bd.resolve().is_relative_to(a.raiz.resolve()):p.error('El índice debe estar fuera de OneDrive')
     a.bd.parent.mkdir(parents=True,exist_ok=True)
     db=sqlite3.connect(a.bd)
+    os.chmod(a.bd,0o600)
     db.execute('CREATE TABLE IF NOT EXISTS archivos(ruta TEXT PRIMARY KEY,size INTEGER,mtime INTEGER,estado TEXT)')
     db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS texto USING fts5(ruta UNINDEXED, contenido, tokenize='unicode61 remove_diacritics 2')")
     n=0
@@ -36,7 +39,7 @@ def main():
             if estado=='OK':db.execute('INSERT INTO texto VALUES (?,?)',(ruta,contenido))
             db.execute('INSERT OR REPLACE INTO archivos VALUES (?,?,?,?)',(ruta,st.st_size,st.st_mtime_ns,estado))
         n+=1
-        if n%25==0:print(f'Procesados: {n}',flush=True)
+        if n%10==0:print(f'Procesados: {n}',flush=True)
         if a.limite and n>=a.limite:break
     print('Estado del índice:',list(db.execute('SELECT estado,count(*) FROM archivos GROUP BY estado')))
 if __name__=='__main__':main()
