@@ -251,6 +251,8 @@
         const RUTA_FONDO = RUTA_REAL_ONEDRIVE.replace(/%2FRepositorio_Doctorandos$/, '');
         
 
+        const RUTA_DOCUMENTOS = new URL(RUTA_FONDO).origin + new URL(RUTA_FONDO).searchParams.get('id').split('/').map(encodeURIComponent).join('/');
+        function urlDocumento(ruta) { return RUTA_DOCUMENTOS + '/' + ruta.split('/').map(encodeURIComponent).join('/') + '?web=1'; }
         let catalogo = [];
         let errorCatalogo = false;
         let cargado = false;
@@ -261,7 +263,11 @@
                 obra.tematica_breve, obra.resumen_breve, obra.nuevo_name, obra.nuevo_nombre, obra.archivo_original,
                 obra.editorial, obra.revista, obra.isbn, obra.doi, obra.ruta_onedrive].filter(Boolean).join(' ');
         }
-        const cargaCatalogo = fetch('catalogo.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Catálogo no disponible');return r.json();}).then(data => {
+        const cargaCatalogo = Promise.all([
+            fetch('catalogo.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Catálogo no disponible');return r.json();}),
+            fetch('catalogo-vinculos.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Vínculos no disponibles');return r.json();}).catch(()=>({enlaces:{}}))
+        ]).then(([data,mapa]) => {
+                data = data.map((o,i)=>({...o,...mapa.enlaces[String(i)]}));
                 if (!Array.isArray(data)) throw new Error('Formato de catálogo inválido');
                 const obras = new Map();
                 data.forEach(obra => {
@@ -376,7 +382,7 @@
                 }
                 const nombres=[obra.nuevo_name,obra.nuevo_nombre,obra.archivo_original].filter(n=>typeof n==='string' && n.trim() && !/^no identificado$/i.test(n.trim()));
                 const nombre=nombres[0] || obra.titulo || '';
-                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=urlFondo(nombre); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent='Buscar documento en OneDrive · UMU'; tarjeta.append(enlace);
+                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=obra.ruta_onedrive ? urlDocumento(obra.ruta_onedrive) : urlFondo(nombre); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent=obra.ruta_onedrive?'Abrir documento · acceso UMU':'Buscar documento en OneDrive · UMU'; tarjeta.append(enlace); if(obra.ruta_onedrive){const b=document.createElement('a'); b.href=urlFondo(nombre); b.target='_blank'; b.rel='noopener noreferrer'; b.textContent='Buscar en OneDrive si no abre'; tarjeta.append(b);}
                 contenedor.append(tarjeta);
             }
             const total=Math.ceil(resultados.length/PAGE_SIZE);
