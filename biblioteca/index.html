@@ -341,6 +341,35 @@
             return !texto ? "" : String(texto).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
         }
 
+        // Equivalencias terminológicas orientativas, no identidad dogmática entre sistemas.
+        const conceptos = [
+            ['compraventa','emptio venditio','compravendita','kaufvertrag','contrat de vente','contract of sale'],
+            ['buena fe','bona fides','bona fide','buona fede','treu und glauben','bonne foi','good faith'],
+            ['posesion','possessio','possesso','besitz','possession'],
+            ['propiedad','dominium','proprieta','eigentum','propriete','ownership'],
+            ['usufructo','ususfructus','usufrutto','niessbrauch','usufruit','usufruct'],
+            ['responsabilidad civil','responsabilita civile','zivilrechtliche haftung','responsabilite civile','civil liability'],
+            ['enriquecimiento injustificado','enriquecimiento sin causa','arricchimento senza causa','ungerechtfertigte bereicherung','enrichissement injustifie','unjust enrichment'],
+            ['prescripcion adquisitiva','usucapion','usucapio','usucapione','ersitzung','prescription acquisitive','acquisitive prescription'],
+            ['mandato','mandatum','mandat','auftrag','mandate'],
+            ['deposito','depositum','deposito','verwahrung','depot','deposit'],
+            ['mutuo','mutuum','darlehen','pret de consommation','loan for consumption'],
+            ['servidumbres','servidumbre','servitus','servitutes','servitu','dienstbarkeit','servitude','easement'],
+            ['novacion','novatio','novazione','novation','schuldumschaffung'],
+            ['sucesion intestada','successione intestata','gesetzliche erbfolge','succession ab intestat','intestate succession'],
+            ['litis contestatio','litiscontestatio','contestazione della lite','streitbefestigung'],
+            ['procedimiento formulario','proceso formulario','processo formulare','procedura formulare','formularprozess','procedure formulaire','formulary procedure'],
+            ['arrendamiento','locatio conductio','locazione','mietvertrag','louage','lease'],
+            ['sociedad contractual','societas','contratto di societa','gesellschaftsvertrag','contrat de societe','partnership agreement']
+        ].map(grupo=>[...new Set(grupo.map(normalizarTexto))]);
+        function alternativasConceptuales(frase) {
+            const grupo=conceptos.find(g=>g.includes(frase));
+            return grupo ? grupo.filter(t=>t!==frase) : [];
+        }
+        function coincidenciaExacta(texto, frase) {
+            return (' '+texto+' ').includes(' '+frase+' ');
+        }
+
         function puntuarConcepto(o, frase, terminos) {
             const campos = [[o.titulo,12],[o.tematica,11],[o.tematica_breve,10],[o.autor,10],[o.fuentes,7],[o.resumen,5],[o.resumen_breve,5]];
             return campos.reduce((total,[valor,peso])=>{
@@ -366,9 +395,13 @@
             const relevantes = palabras.filter(t => !omitidas.has(t));
             const terminos = relevantes.length ? [...new Set(relevantes)] : palabras;
             const frase = palabras.join(' ');
-            resultados = terminos.length ? catalogo.filter(o => terminos.every(t => o.indice.includes(t))).map(o => ({
-                obra:o, score: puntuarConcepto(o, frase, terminos)
-            })).sort((a,b)=>b.score-a.score || String(a.obra.titulo||'').localeCompare(String(b.obra.titulo||''),'es')) : [];
+            const alternativas=alternativasConceptuales(frase);
+            resultados = terminos.length ? catalogo.flatMap(o=>{
+                const literal=terminos.every(t=>o.indice.includes(t));
+                const equivalente=alternativas.find(t=>coincidenciaExacta(o.indice,t));
+                if(!literal && !equivalente)return [];
+                return [{obra:o,score:literal?100+puntuarConcepto(o,frase,terminos):puntuarConcepto(o,equivalente,equivalente.split(' ')),equivalente:literal?'':equivalente}];
+            }).sort((a,b)=>b.score-a.score || String(a.obra.titulo||'').localeCompare(String(b.obra.titulo||''),'es')) : [];
             pagina=0;
             renderResultados();
         }
@@ -382,9 +415,9 @@
                 const p=document.createElement('p'); p.textContent='Sin coincidencias en el catálogo local. Pruebe la búsqueda en el repositorio institucional de OneDrive.'; contenedor.append(p); return;
             }
             const inicio=pagina*PAGE_SIZE;
-            for (const {obra} of resultados.slice(inicio,inicio+PAGE_SIZE)) {
+            for (const {obra,equivalente} of resultados.slice(inicio,inicio+PAGE_SIZE)) {
                 const tarjeta=document.createElement('article'); tarjeta.className='tarjeta';
-                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h);
+                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h); if(equivalente){const nota=document.createElement('small');nota.textContent='Coincidencia terminológica relacionada: '+equivalente;tarjeta.append(nota);}
                 const p=document.createElement('p'); p.textContent=(obra.autor||'Autor no identificado')+' ('+(obra.ano||'año no identificado')+')'; tarjeta.append(p);
                 for (const [etiqueta,valor] of [['Materia',obra.tematica],['Fuentes',obra.fuentes],['Resumen',obra.resumen]]) {
                     if (!valor || valor==='No identificado') continue;
