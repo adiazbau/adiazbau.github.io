@@ -97,14 +97,14 @@
         </a>
         <div class="header-titulos">
             <h1>Biblioteca de Ulpiano</h1>
-            <p>Repositorio dogmático y fuentes romanísticas</p>
+            <p>Biblioteca jurídica · investigación y fuentes</p>
         </div>
         <div style="width: 50px;"></div> 
     </header>
 
     <div class="hero-section">
-        <h2>¿Qué obra, autor o concepto desea investigar?</h2>
-        <p>Localice bibliografía jurídica, consulte a UlpianoIA o acceda al Inventario Maestro. Los documentos se consultan mediante el acceso institucional de la UMU.</p>
+        <h2>¿Qué concepto jurídico desea investigar?</h2>
+        <p>Busque conceptos jurídicos en títulos, materias y resúmenes, o localice una obra por autor. Los documentos se consultan mediante el acceso institucional de la UMU.</p>
         
         <a href="https://notebooklm.google.com/notebook/7984d1ca-0bfe-4df1-a3b4-f875f9af3a22" target="_blank" class="notebook-btn-hero">
             ✨ Inventario Maestro · NotebookLM
@@ -118,7 +118,7 @@
         </div>
 
         <div class="caja-busqueda-gigante">
-            <input type="text" id="cajaUnificada" placeholder="Autor, título, año, materia o fuente romana…" onkeypress="if(event.key === 'Enter') ejecutarBusquedaGlobal()">
+            <input type="text" id="cajaUnificada" placeholder="Ej.: buena fe, posesión, responsabilidad civil, litis contestatio…" onkeypress="if(event.key === 'Enter') ejecutarBusquedaGlobal()">
             <button onclick="ejecutarBusquedaGlobal()">Buscar</button>
         </div>
 
@@ -126,10 +126,10 @@
         <p style="font-size:.9rem"><a id="buscarFondo" href="#" target="_blank" rel="noopener noreferrer">Buscar en toda la Biblioteca Jurídica de OneDrive (acceso UMU)</a></p>
         <div class="filtros-pildora">
             <input type="radio" id="f-ambos" name="modoBusca" value="ambos">
-            <label for="f-ambos">Búsqueda Total</label>
+            <label for="f-ambos">Catálogo + UlpianoIA</label>
             
             <input type="radio" id="f-doc" name="modoBusca" value="doctrina" checked>
-            <label for="f-doc">Catálogo bibliográfico</label>
+            <label for="f-doc">Buscar bibliografía</label>
             
             <input type="radio" id="f-ia" name="modoBusca" value="ulpiano">
             <label for="f-ia">Solo UlpianoIA</label>
@@ -148,7 +148,7 @@
         </div>
 
         <div class="columna-catalogo" id="columnaCatalogo">
-            <h3>📚 Doctrina Localizada</h3>
+            <h3>📚 Bibliografía relacionada</h3>
             <div class="contador" id="contadorResultados">Esperando consulta...</div>
             <div class="lista-tarjetas" id="contenedorResultados"></div>
             <div id="paginacion" style="display:flex;gap:12px;align-items:center;justify-content:center;margin:20px 0;flex-wrap:wrap"></div>
@@ -341,6 +341,13 @@
             return !texto ? "" : String(texto).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
         }
 
+        function puntuarConcepto(o, frase, terminos) {
+            const campos = [[o.titulo,12],[o.tematica,11],[o.tematica_breve,10],[o.autor,10],[o.fuentes,7],[o.resumen,5],[o.resumen_breve,5]];
+            return campos.reduce((total,[valor,peso])=>{
+                const texto=normalizarTexto(valor);
+                return total+(texto.includes(frase)?peso*3:0)+terminos.reduce((n,t)=>n+(texto.includes(t)?peso:0),0);
+            },0);
+        }
         let versionBusqueda = 0;
         async function filtrarCatalogo(textoBusqueda) {
             const version = ++versionBusqueda;
@@ -354,10 +361,13 @@
                 document.getElementById('paginacion').replaceChildren();
                 return;
             }
-            const terminos = normalizarTexto(textoBusqueda).split(' ').filter(Boolean);
-            const frase = terminos.join(' ');
+            const palabras = normalizarTexto(textoBusqueda).split(' ').filter(Boolean);
+            const omitidas = new Set(['el','la','los','las','de','del','en','y','o','un','una','unos','unas','sobre','por','para','con','a','al']);
+            const relevantes = palabras.filter(t => !omitidas.has(t));
+            const terminos = relevantes.length ? [...new Set(relevantes)] : palabras;
+            const frase = palabras.join(' ');
             resultados = terminos.length ? catalogo.filter(o => terminos.every(t => o.indice.includes(t))).map(o => ({
-                obra:o, score: (normalizarTexto(o.titulo).includes(frase)?12:0)+(normalizarTexto(o.autor).includes(frase)?10:0)+terminos.reduce((n,t)=>n+(normalizarTexto(o.titulo).includes(t)?4:0)+(normalizarTexto(o.autor).includes(t)?3:0),0)
+                obra:o, score: puntuarConcepto(o, frase, terminos)
             })).sort((a,b)=>b.score-a.score || String(a.obra.titulo||'').localeCompare(String(b.obra.titulo||''),'es')) : [];
             pagina=0;
             renderResultados();
@@ -367,7 +377,7 @@
             const contador = document.getElementById('contadorResultados');
             const nav = document.getElementById('paginacion');
             contenedor.replaceChildren(); nav.replaceChildren();
-            contador.textContent = resultados.length.toLocaleString('es-ES') + ' fichas encontradas en el catálogo local';
+            contador.textContent = resultados.length.toLocaleString('es-ES') + ' fichas relacionadas en el catálogo bibliográfico';
             if (!resultados.length) {
                 const p=document.createElement('p'); p.textContent='Sin coincidencias en el catálogo local. Pruebe la búsqueda en el repositorio institucional de OneDrive.'; contenedor.append(p); return;
             }
