@@ -431,6 +431,17 @@
         function esArchivoAuxiliar(ruta){
             return /^(LIBROS_CORRUPTOS|REPOSITORIO_FINAL_80MB|REPOSITORIO_LIMPIO_DEFINITIVO|biblioulpiano)\//i.test(ruta||'');
         }
+        function fichaDesdeRuta(ruta){
+            const nombre=ruta.split('/').pop().replace(/\.pdf$/i,'');
+            const m=nombre.match(/^(.+?)[_ ]+(1[5-9]\d{2}|20\d{2})[_ ]+(.+)$/u);
+            const limpia=v=>v.replaceAll('_',' ').replace(/\s+/g,' ').trim();
+            if(m&&/^[\p{L}\p{M} .,_'-]+$/u.test(m[1])&&!/^(autor|varios|no identificado)$/i.test(limpia(m[1]))){
+                return {titulo:limpia(m[3]),autor:limpia(m[1]),ano:m[2],ruta_onedrive:ruta,origen:'Datos inferidos del nombre del archivo; comprobar en el original.'};
+            }
+            const sinFecha=nombre.match(/^(.+?)[_ ]+(?:ANO[_ -]*(?:NO[_ -]*)?IDENTIFICADO|NO[_ -]IDENTIFICADO|ND)[_ ]+(.+)$/i);
+            if(sinFecha&&/^[\p{L}\p{M} .,_'-]+$/u.test(sinFecha[1]))return {titulo:limpia(sinFecha[2]),autor:limpia(sinFecha[1]),ruta_onedrive:ruta,origen:'Datos inferidos del nombre del archivo; año pendiente de comprobación.'};
+            return {titulo:limpia(nombre),ruta_onedrive:ruta,origen:'Título y autor pendientes de comprobación; se muestra el nombre del archivo.'};
+        }
         function nombresObra(o){
             return [o.ruta_onedrive?.split('/').pop(),o.nuevo_name,o.nuevo_nombre,o.archivo_original].filter(n=>typeof n==='string'&&n.trim()&&!/^no identificado$/i.test(n.trim())).map(n=>n.normalize('NFC').toLowerCase().trim());
         }
@@ -519,8 +530,8 @@
                 for(const h of hits){
                     if(esArchivoAuxiliar(h.ruta))continue;
                     if(presentes.has(h.ruta)){presentes.get(h.ruta).texto=true;continue;}
-                    const ficha=porRuta.get(h.ruta); const obra=ficha?{...ficha,ruta_onedrive:h.ruta}:{titulo:h.ruta.split('/').pop().replace(/\.pdf$/i,'').replaceAll('_',' '),ruta_onedrive:h.ruta,origen:'Nombre de archivo; datos bibliográficos pendientes de comprobación.'};
-                    resultados.push({obra,score:h.score,texto:true,equivalente:''});
+                    const ficha=porRuta.get(h.ruta); const obra=ficha?{...ficha,ruta_onedrive:h.ruta}:fichaDesdeRuta(h.ruta);
+                    resultados.push({obra,score:h.score*(obra.autor?1:0.35),texto:true,equivalente:''});
                 }
                 resultados.sort((a,b)=>b.score-a.score);
             } catch(e){estadoIndice='no disponible';}
