@@ -378,6 +378,54 @@
                 return total+(texto.includes(frase)?peso*3:0)+terminos.reduce((n,t)=>n+(texto.includes(t)?peso:0),0);
             },0);
         }
+        const baseIndice='indice/';
+        let estadoIndice='no disponible';
+        const cacheFragmentos=new Map();
+        async function jsonIndice(nombre) {
+            const r=await fetch(baseIndice+nombre);
+            if(!r.ok)throw Error('Índice no disponible');
+            return r.json();
+        }
+        const cargaIndice=jsonIndice('manifest.json').then(async m=>{
+            if(m.version!==1||m.revision_privada!==false||!Array.isArray(m.fragmentos))throw Error('Índice no publicado');
+            const docs=await jsonIndice('documentos.json');
+            if(!Array.isArray(docs)||docs.length!==m.documentos)throw Error('Índice incoherente');
+            return {docs,fragmentos:new Set(m.fragmentos)};
+        }).catch(()=>null);
+        function fragmentoTermino(t) {
+            let h=0;for(const c of t)h=(31*h+c.codePointAt(0))%1024;
+            return h.toString(16).padStart(3,'0');
+        }
+        async function buscarIndice(variantes) {
+            const indice=await cargaIndice;if(!indice)return [];
+            const encontrados=new Map();
+            const stop=new Set(['el','la','los','las','de','del','en','y','o','un','una','sobre','por','para','con','a','al','of','the','and','di','des','du','und']);
+            for(const variante of variantes){
+                const tokens=[...new Set(variante.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().match(/\p{L}{2,50}/gu)||[])].filter(t=>!stop.has(t));
+                if(!tokens.length||tokens.length>12)continue;
+                const listas=await Promise.all(tokens.map(async t=>{
+                    const k=fragmentoTermino(t);
+                    if(!indice.fragmentos.has(k))return [];
+                    if(!cacheFragmentos.has(k)){
+                        if(cacheFragmentos.size>=32)cacheFragmentos.delete(cacheFragmentos.keys().next().value);
+                        cacheFragmentos.set(k,jsonIndice(k+'.json').catch(e=>{cacheFragmentos.delete(k);throw e;}));
+                    }
+                    const datos=await cacheFragmentos.get(k);
+                    return Object.hasOwn(datos,t)?datos[t]:[];
+                }));
+                const mapas=listas.map(l=>new Map(l)).sort((a,b)=>a.size-b.size);
+                for(const [id,f] of mapas[0]){
+                    if(!mapas.every(m=>m.has(id)))continue;
+                    const ruta=indice.docs[id];
+                    if(typeof ruta!=='string'||!ruta.endsWith('.pdf')&&!ruta.endsWith('.PDF')||ruta.split('/').some(p=>!p||p==='.'||p==='..'))continue;
+                    const score=mapas.reduce((n,m)=>n+Math.log1p(m.get(id))*Math.log(1+indice.docs.length/(1+m.size)),0);
+                    const previo=encontrados.get(ruta);
+                    if(!previo||score>previo.score)encontrados.set(ruta,{ruta,score,variante});
+                }
+            }
+            estadoIndice='disponible';
+            return [...encontrados.values()];
+        }
         let versionBusqueda = 0;
         async function filtrarCatalogo(textoBusqueda) {
             const version = ++versionBusqueda;
@@ -403,6 +451,19 @@
                 if(!literal && !equivalente)return [];
                 return [{obra:o,score:literal?100+puntuarConcepto(o,frase,terminos):puntuarConcepto(o,equivalente,equivalente.split(' ')),equivalente:literal?'':equivalente}];
             }).sort((a,b)=>b.score-a.score || String(a.obra.titulo||'').localeCompare(String(b.obra.titulo||''),'es')) : [];
+            try {
+                const hits=await buscarIndice([textoBusqueda,...alternativas]);
+                if(version!==versionBusqueda)return;
+                const porRuta=new Map(catalogo.filter(o=>o.ruta_onedrive).map(o=>[o.ruta_onedrive,o]));
+                const presentes=new Map(resultados.filter(r=>r.obra.ruta_onedrive).map(r=>[r.obra.ruta_onedrive,r]));
+                for(const h of hits){
+                    if(presentes.has(h.ruta)){presentes.get(h.ruta).texto=true;continue;}
+                    const obra=porRuta.get(h.ruta)||{titulo:h.ruta.split('/').pop().replace(/\.pdf$/i,'').replaceAll('_',' '),ruta_onedrive:h.ruta,origen:'Nombre de archivo; datos bibliográficos pendientes de comprobación.'};
+                    resultados.push({obra,score:h.score,texto:true,equivalente:''});
+                }
+                resultados.sort((a,b)=>b.score-a.score);
+            } catch(e){estadoIndice='no disponible';}
+            if(version!==versionBusqueda)return;
             pagina=0;
             renderResultados();
         }
@@ -411,14 +472,14 @@
             const contador = document.getElementById('contadorResultados');
             const nav = document.getElementById('paginacion');
             contenedor.replaceChildren(); nav.replaceChildren();
-            contador.textContent = resultados.length.toLocaleString('es-ES') + ' fichas relacionadas en el catálogo bibliográfico';
+            contador.textContent = resultados.length.toLocaleString('es-ES') + ' resultados · '+(estadoIndice==='disponible'?'catálogo e índice de términos':'catálogo bibliográfico (índice de términos no disponible)');
             if (!resultados.length) {
                 const p=document.createElement('p'); p.textContent='Sin coincidencias en el catálogo local. Pruebe la búsqueda en el repositorio institucional de OneDrive.'; contenedor.append(p); return;
             }
             const inicio=pagina*PAGE_SIZE;
-            for (const {obra,equivalente} of resultados.slice(inicio,inicio+PAGE_SIZE)) {
+            for (const {obra,equivalente,texto:coincideTexto} of resultados.slice(inicio,inicio+PAGE_SIZE)) {
                 const tarjeta=document.createElement('article'); tarjeta.className='tarjeta';
-                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h); if(obra.origen){const aviso=document.createElement('small');aviso.textContent=obra.origen;tarjeta.append(aviso);} if(equivalente){const nota=document.createElement('small');nota.textContent='Coincidencia terminológica relacionada: '+equivalente;tarjeta.append(nota);}
+                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h); if(coincideTexto){const aviso=document.createElement("small");aviso.textContent="Términos presentes en el texto (no necesariamente juntos)";tarjeta.append(aviso);} if(obra.origen){const aviso=document.createElement('small');aviso.textContent=obra.origen;tarjeta.append(aviso);} if(equivalente){const nota=document.createElement('small');nota.textContent='Coincidencia terminológica relacionada: '+equivalente;tarjeta.append(nota);}
                 const p=document.createElement('p'); p.textContent=(obra.autor||'Autor no identificado')+' ('+(obra.ano||'año no identificado')+')'; tarjeta.append(p);
                 for (const [etiqueta,valor] of [['Materia',obra.tematica],['Fuentes',obra.fuentes],['Resumen',obra.resumen]]) {
                     if (!valor || valor==='No identificado') continue;
