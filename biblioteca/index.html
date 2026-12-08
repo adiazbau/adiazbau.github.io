@@ -428,6 +428,9 @@
             estadoIndice='disponible';
             return [...encontrados.values()];
         }
+        function esFichaDigesto(o){
+            return /domini nostri sacratissimi principis iustiniani|digestorum seu pandectarum/.test(normalizarTexto(o.titulo));
+        }
         function esArchivoAuxiliar(ruta){
             return /^(LIBROS_CORRUPTOS|REPOSITORIO_FINAL_80MB|REPOSITORIO_LIMPIO_DEFINITIVO|biblioulpiano)\//i.test(ruta||'');
         }
@@ -536,7 +539,7 @@
                 resultados.sort((a,b)=>b.score-a.score);
             } catch(e){estadoIndice='no disponible';}
             if(version!==versionBusqueda)return;
-            resultados=deduplicarResultados(resultados.filter(r=>!esArchivoAuxiliar(r.obra.ruta_onedrive)));
+            resultados=deduplicarResultados(resultados.filter(r=>!esArchivoAuxiliar(r.obra.ruta_onedrive))).filter(r=>!esFichaDigesto(r.obra)||r.obra.ruta_onedrive);
             pagina=0;
             renderResultados();
         }
@@ -560,7 +563,7 @@
                 }
                 const nombres=[obra.nuevo_name,obra.nuevo_nombre,obra.archivo_original].filter(n=>typeof n==='string' && n.trim() && !/^no identificado$/i.test(n.trim()));
                 const nombre=nombres[0] || obra.titulo || '';
-                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=obra.ruta_onedrive ? urlDocumento(obra.ruta_onedrive) : urlFondo(nombre); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent=obra.ruta_onedrive?'Abrir documento · acceso UMU':'Buscar documento en OneDrive · UMU'; tarjeta.append(enlace);
+                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=obra.ruta_onedrive ? urlDocumento(obra.ruta_onedrive) : RUTA_FONDO; enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent=obra.ruta_onedrive?'Abrir documento · acceso UMU':'Consultar biblioteca en OneDrive · UMU'; tarjeta.append(enlace); if(!obra.ruta_onedrive){const aviso=document.createElement('small');aviso.style.display='block';aviso.textContent='No se ha identificado un enlace individual para esta referencia.';tarjeta.append(aviso);}
                 contenedor.append(tarjeta);
             }
             const total=Math.ceil(resultados.length/PAGE_SIZE);
