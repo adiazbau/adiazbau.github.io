@@ -428,6 +428,9 @@
             estadoIndice='disponible';
             return [...encontrados.values()];
         }
+        function esArchivoAuxiliar(ruta){
+            return /^(LIBROS_CORRUPTOS|REPOSITORIO_FINAL_80MB|REPOSITORIO_LIMPIO_DEFINITIVO|biblioulpiano)\//i.test(ruta||'');
+        }
         function nombresObra(o){
             return [o.ruta_onedrive?.split('/').pop(),o.nuevo_name,o.nuevo_nombre,o.archivo_original].filter(n=>typeof n==='string'&&n.trim()&&!/^no identificado$/i.test(n.trim())).map(n=>n.normalize('NFC').toLowerCase().trim());
         }
@@ -514,6 +517,7 @@
                 }
                 const presentes=new Map(resultados.filter(r=>r.obra.ruta_onedrive).map(r=>[r.obra.ruta_onedrive,r]));
                 for(const h of hits){
+                    if(esArchivoAuxiliar(h.ruta))continue;
                     if(presentes.has(h.ruta)){presentes.get(h.ruta).texto=true;continue;}
                     const ficha=porRuta.get(h.ruta); const obra=ficha?{...ficha,ruta_onedrive:h.ruta}:{titulo:h.ruta.split('/').pop().replace(/\.pdf$/i,'').replaceAll('_',' '),ruta_onedrive:h.ruta,origen:'Nombre de archivo; datos bibliográficos pendientes de comprobación.'};
                     resultados.push({obra,score:h.score,texto:true,equivalente:''});
@@ -521,7 +525,7 @@
                 resultados.sort((a,b)=>b.score-a.score);
             } catch(e){estadoIndice='no disponible';}
             if(version!==versionBusqueda)return;
-            resultados=deduplicarResultados(resultados);
+            resultados=deduplicarResultados(resultados.filter(r=>!esArchivoAuxiliar(r.obra.ruta_onedrive)));
             pagina=0;
             renderResultados();
         }
@@ -537,7 +541,7 @@
             const inicio=pagina*PAGE_SIZE;
             for (const {obra,equivalente,texto:coincideTexto} of resultados.slice(inicio,inicio+PAGE_SIZE)) {
                 const tarjeta=document.createElement('article'); tarjeta.className='tarjeta';
-                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h); if(coincideTexto){const aviso=document.createElement("small");aviso.textContent="Términos presentes en el texto (no necesariamente juntos)";tarjeta.append(aviso);} if(obra.origen){const aviso=document.createElement('small');aviso.textContent=obra.origen;tarjeta.append(aviso);} if(equivalente){const nota=document.createElement('small');nota.textContent='Coincidencia terminológica relacionada: '+equivalente;tarjeta.append(nota);}
+                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h); if(coincideTexto){const aviso=document.createElement("small");aviso.style.display="block";aviso.textContent="Términos presentes en el texto (no necesariamente juntos)";tarjeta.append(aviso);} if(obra.origen){const aviso=document.createElement('small');aviso.style.display='block';aviso.textContent=obra.origen;tarjeta.append(aviso);} if(equivalente){const nota=document.createElement('small');nota.style.display='block';nota.textContent='Coincidencia terminológica relacionada: '+equivalente;tarjeta.append(nota);}
                 const p=document.createElement('p'); p.textContent=(obra.autor||'Autor no identificado')+' ('+(obra.ano||'año no identificado')+')'; tarjeta.append(p);
                 for (const [etiqueta,valor] of [['Materia',obra.tematica],['Fuentes',obra.fuentes],['Resumen',obra.resumen]]) {
                     if (!valor || valor==='No identificado') continue;
