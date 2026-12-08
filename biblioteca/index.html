@@ -347,6 +347,7 @@
 
         // Equivalencias terminológicas orientativas, no identidad dogmática entre sistemas.
         const conceptos = [
+            ['furtum','hurto','furtis','furti','furto','diebstahl','theft','vol de chose'],
             ['compraventa','emptio venditio','compravendita','kaufvertrag','contrat de vente','contract of sale'],
             ['buena fe','bona fides','bona fide','buona fede','treu und glauben','bonne foi','good faith'],
             ['posesion','possessio','possesso','besitz','possession'],
@@ -540,15 +541,16 @@
                 resultados.sort((a,b)=>b.score-a.score);
             } catch(e){estadoIndice='no disponible';}
             if(version!==versionBusqueda)return;
-            resultados=deduplicarResultados(resultados.filter(r=>!esArchivoAuxiliar(r.obra.ruta_onedrive))).filter(r=>!esFichaDigesto(r.obra)||r.obra.ruta_onedrive);
+            resultados=deduplicarResultados(resultados.filter(r=>!esArchivoAuxiliar(r.obra.ruta_onedrive))).filter(r=>(!esFichaDigesto(r.obra)||r.obra.ruta_onedrive)&&(r.obra.ruta_onedrive||! /^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo))));
             mostrarFuentesRomanas(textoBusqueda,resultados);
             pagina=0;
             renderResultados();
         }
         const baseGrenoble='https://droitromain.univ-grenoble-alpes.fr/Corpus/';
         const coleccionesRomanas={D:'digest.htm',C:'codjust.htm',I:'iust_institut.html',N:'Novellae.htm'};
-        const librosComprobados={'D.18':'d-18.htm','D.41':'d-41.htm','C.4':'CJ4.htm','I.3':'just3.gr.htm','N.118':'Nov118.htm'};
+        const librosComprobados={'D.47':'d-47.htm','C.6':'CJ6.htm','I.4':'just4.gr.htm','D.18':'d-18.htm','D.41':'d-41.htm','C.4':'CJ4.htm','I.3':'just3.gr.htm','N.118':'Nov118.htm'};
         const referenciasTematicas=[
+            ['furtum',[['D.47.2','Hurto (De furtis)'],['I.4.1','Obligaciones nacidas de delito: hurto'],['C.6.2','Hurto y corrupción de esclavo']]],
             ['compraventa',[['D.18.1','Celebración de la compraventa'],['C.4.38','Celebración de la compraventa'],['I.3.23','Compraventa']]],
             ['posesion',[['D.41.2','Adquisición y pérdida de la posesión']]],
             ['propiedad',[['D.41.1','Adquisición del dominio']]],
@@ -562,7 +564,9 @@
         ];
         function enlaceFuente(ref){
             const [tipo,libro]=ref.split('.');
-            return baseGrenoble+(librosComprobados[tipo+'.'+libro]||coleccionesRomanas[tipo]);
+            const fragmentos={'D.47.2':'47.2.0. De furtis.','I.4.1':'DE OBLIGATIONIBUS QUAE EX DELICTO NASCUNTUR.','C.6.2':'6.2.0. De furtis et de servo corrupto.'};
+            const url=baseGrenoble+(librosComprobados[tipo+'.'+libro]||coleccionesRomanas[tipo]);
+            return url+(fragmentos[ref]?'#:~:text='+encodeURIComponent(fragmentos[ref]):'');
         }
         function mostrarFuentesRomanas(consulta,lista){
             const panel=document.getElementById('fuentesRomanas');panel.replaceChildren();
