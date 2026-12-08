@@ -387,7 +387,7 @@
             return r.json();
         }
         const cargaIndice=jsonIndice('manifest.json').then(async m=>{
-            if(m.version!==1||m.revision_privada!==false||!Array.isArray(m.fragmentos))throw Error('Índice no publicado');
+            if(m.version!==1||(m.revision_privada!==false && !['localhost','127.0.0.1','[::1]'].includes(location.hostname))||!Array.isArray(m.fragmentos))throw Error('Índice no publicado');
             const docs=await jsonIndice('documentos.json');
             if(!Array.isArray(docs)||docs.length!==m.documentos)throw Error('Índice incoherente');
             return {docs,fragmentos:new Set(m.fragmentos)};
