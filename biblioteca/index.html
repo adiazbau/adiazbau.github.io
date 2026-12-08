@@ -426,6 +426,33 @@
             estadoIndice='disponible';
             return [...encontrados.values()];
         }
+        function nombresObra(o){
+            return [o.ruta_onedrive?.split('/').pop(),o.nuevo_name,o.nuevo_nombre,o.archivo_original].filter(n=>typeof n==='string'&&n.trim()&&!/^no identificado$/i.test(n.trim())).map(n=>n.normalize('NFC').toLowerCase().trim());
+        }
+        function claveBibliografica(o){
+            const t=normalizarTexto(o.titulo),a=normalizarTexto(o.autor),y=normalizarTexto(o.ano);
+            return t.length>=12&&a&& !/no identificado|desconocido|varios/.test(a)&& !/sin titulo|no identificado/.test(t)?JSON.stringify([t,a,y]):'';
+        }
+        function deduplicarResultados(lista){
+            const padres=lista.map((_,i)=>i),claves=new Map();
+            function raiz(i){while(padres[i]!==i){padres[i]=padres[padres[i]];i=padres[i];}return i;}
+            function unir(i,j){padres[raiz(i)]=raiz(j);}
+            // Identidad por ruta, huella ya publicada o ficha bibliográfica coincidente.
+            lista.forEach(({obra:o},i)=>{
+                const b=claveBibliografica(o);
+                const keys=[o.ruta_onedrive&&'ruta:'+o.ruta_onedrive,o.grupo_contenido&&'grupo:'+o.grupo_contenido,b&&'biblio:'+b].filter(Boolean);
+                for(const k of keys){if(claves.has(k))unir(i,claves.get(k));else claves.set(k,i);}
+            });
+            const grupos=new Map();
+            lista.forEach((r,i)=>{
+                const k=raiz(i),prev=grupos.get(k);
+                if(!prev){grupos.set(k,{...r});return;}
+                const calidad=x=>(x.obra.origen?0:4)+(x.obra.ruta_onedrive?2:0)+(x.obra.resumen?1:0);
+                const mejor=calidad(r)>calidad(prev)?r:prev,otro=mejor===r?prev:r;
+                grupos.set(k,{...mejor,obra:{...otro.obra,...mejor.obra,ruta_onedrive:mejor.obra.ruta_onedrive||otro.obra.ruta_onedrive},score:Math.max(r.score,prev.score),texto:r.texto||prev.texto});
+            });
+            return [...grupos.values()].sort((a,b)=>b.score-a.score);
+        }
         let versionBusqueda = 0;
         async function filtrarCatalogo(textoBusqueda) {
             const version = ++versionBusqueda;
@@ -455,15 +482,24 @@
                 const hits=await buscarIndice([textoBusqueda,...alternativas]);
                 if(version!==versionBusqueda)return;
                 const porRuta=new Map(catalogo.filter(o=>o.ruta_onedrive).map(o=>[o.ruta_onedrive,o]));
+                const indice=await cargaIndice;
+                const rutasPorNombre=new Map();
+                for(const ruta of (indice?.docs||[])){const k=ruta.split('/').pop().normalize('NFC').toLowerCase();if(rutasPorNombre.has(k))rutasPorNombre.set(k,null);else rutasPorNombre.set(k,ruta);}
+                for(const o of catalogo){
+                    if(o.ruta_onedrive&&indice?.docs.includes(o.ruta_onedrive))continue;
+                    const candidatas=[...new Set(nombresObra(o).map(n=>rutasPorNombre.get(n)).filter(Boolean))];
+                    if(candidatas.length===1&&!porRuta.has(candidatas[0]))porRuta.set(candidatas[0],o);
+                }
                 const presentes=new Map(resultados.filter(r=>r.obra.ruta_onedrive).map(r=>[r.obra.ruta_onedrive,r]));
                 for(const h of hits){
                     if(presentes.has(h.ruta)){presentes.get(h.ruta).texto=true;continue;}
-                    const obra=porRuta.get(h.ruta)||{titulo:h.ruta.split('/').pop().replace(/\.pdf$/i,'').replaceAll('_',' '),ruta_onedrive:h.ruta,origen:'Nombre de archivo; datos bibliográficos pendientes de comprobación.'};
+                    const ficha=porRuta.get(h.ruta); const obra=ficha?{...ficha,ruta_onedrive:h.ruta}:{titulo:h.ruta.split('/').pop().replace(/\.pdf$/i,'').replaceAll('_',' '),ruta_onedrive:h.ruta,origen:'Nombre de archivo; datos bibliográficos pendientes de comprobación.'};
                     resultados.push({obra,score:h.score,texto:true,equivalente:''});
                 }
                 resultados.sort((a,b)=>b.score-a.score);
             } catch(e){estadoIndice='no disponible';}
             if(version!==versionBusqueda)return;
+            resultados=deduplicarResultados(resultados);
             pagina=0;
             renderResultados();
         }
@@ -487,7 +523,7 @@
                 }
                 const nombres=[obra.nuevo_name,obra.nuevo_nombre,obra.archivo_original].filter(n=>typeof n==='string' && n.trim() && !/^no identificado$/i.test(n.trim()));
                 const nombre=nombres[0] || obra.titulo || '';
-                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=obra.ruta_onedrive ? urlDocumento(obra.ruta_onedrive) : urlFondo(nombre); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent=obra.ruta_onedrive?'Abrir documento · acceso UMU':'Buscar documento en OneDrive · UMU'; tarjeta.append(enlace); if(obra.ruta_onedrive){const b=document.createElement('a'); b.href=urlFondo(nombre); b.target='_blank'; b.rel='noopener noreferrer'; b.textContent='Buscar en OneDrive si no abre'; tarjeta.append(b);}
+                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=obra.ruta_onedrive ? urlDocumento(obra.ruta_onedrive) : urlFondo(nombre); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent=obra.ruta_onedrive?'Abrir documento · acceso UMU':'Buscar documento en OneDrive · UMU'; tarjeta.append(enlace);
                 contenedor.append(tarjeta);
             }
             const total=Math.ceil(resultados.length/PAGE_SIZE);
