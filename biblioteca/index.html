@@ -148,6 +148,7 @@
         </div>
 
         <div class="columna-catalogo" id="columnaCatalogo">
+            <section id="fuentesRomanas" style="margin-bottom:24px;padding:16px;background:#fff;border-radius:8px" aria-live="polite"></section>
             <h3>📚 Bibliografía relacionada</h3>
             <div class="contador" id="contadorResultados">Esperando consulta...</div>
             <div class="lista-tarjetas" id="contenedorResultados"></div>
@@ -540,8 +541,61 @@
             } catch(e){estadoIndice='no disponible';}
             if(version!==versionBusqueda)return;
             resultados=deduplicarResultados(resultados.filter(r=>!esArchivoAuxiliar(r.obra.ruta_onedrive))).filter(r=>!esFichaDigesto(r.obra)||r.obra.ruta_onedrive);
+            mostrarFuentesRomanas(textoBusqueda,resultados);
             pagina=0;
             renderResultados();
+        }
+        const baseGrenoble='https://droitromain.univ-grenoble-alpes.fr/Corpus/';
+        const coleccionesRomanas={D:'digest.htm',C:'codjust.htm',I:'iust_institut.html',N:'Novellae.htm'};
+        const librosComprobados={'D.18':'d-18.htm','D.41':'d-41.htm','C.4':'CJ4.htm','I.3':'just3.gr.htm','N.118':'Nov118.htm'};
+        const referenciasTematicas=[
+            ['compraventa',[['D.18.1','Celebración de la compraventa'],['C.4.38','Celebración de la compraventa'],['I.3.23','Compraventa']]],
+            ['posesion',[['D.41.2','Adquisición y pérdida de la posesión']]],
+            ['propiedad',[['D.41.1','Adquisición del dominio']]],
+            ['prescripcion adquisitiva',[['D.41.3','Usucapión']]],
+            ['mandato',[['C.4.35','Mandato'],['I.3.26','Mandato']]],
+            ['deposito',[['C.4.34','Depósito']]],
+            ['arrendamiento',[['C.4.65','Arrendamiento'],['I.3.24','Arrendamiento']]],
+            ['sociedad contractual',[['C.4.37','Sociedad'],['I.3.25','Sociedad']]],
+            ['enriquecimiento injustificado',[['C.4.5','Pago indebido'],['C.4.9','Condicción sin causa']]],
+            ['sucesion intestada',[['I.3.1','Herencia intestada'],['N.118','Reforma de la sucesión intestada (capítulos I–III)']]]
+        ];
+        function enlaceFuente(ref){
+            const [tipo,libro]=ref.split('.');
+            return baseGrenoble+(librosComprobados[tipo+'.'+libro]||coleccionesRomanas[tipo]);
+        }
+        function mostrarFuentesRomanas(consulta,lista){
+            const panel=document.getElementById('fuentesRomanas');panel.replaceChildren();
+            const h=document.createElement('h3');h.textContent='Fuentes jurídicas romanas';panel.append(h);
+            const query=normalizarTexto(consulta);
+            const orientadas=new Map();
+            for(const [tema,refs] of referenciasTematicas){
+                if([tema,...alternativasConceptuales(tema)].some(t=>coincidenciaExacta(query,t)))for(const [ref,label] of refs)orientadas.set(ref,label);
+            }
+            function linea(ref,label){
+                const p=document.createElement('p'),a=document.createElement('a');
+                const visible=ref.replace(/^I\./,'Inst. ').replace(/^N\./,'Nov. ');
+                a.textContent=visible+' · '+label;a.href=enlaceFuente(ref);a.target='_blank';a.rel='noopener noreferrer';p.append(a);
+                const n=document.createElement('small');n.textContent=librosComprobados[ref.split('.').slice(0,2).join('.')]?' · libro o novela en Grenoble':' · índice de la colección en Grenoble';p.append(n);panel.append(p);
+            }
+            for(const [ref,label] of orientadas)linea(ref,label);
+            const citas=new Map();
+            for(const {obra} of lista.slice(0,20)){
+                const t=String(obra.fuentes||'');
+                for(const m of t.matchAll(/(?:^|[^\p{L}])(?:D\.|C\.|CJ\.|Inst\.|Iust\. Inst\.|Nov\.)\s*(\d{1,3})(?:\s*[.,]\s*(\d{1,2}))?(?:\s*[.,]\s*(\d{1,3}))?/giu)){
+                    const pref=m[0].trim().replace(/^[^a-z]+/i,'').toLowerCase();
+                    const tipo=pref.startsWith('d.')?'D':pref.startsWith('c')?'C':pref.startsWith('nov')?'N':'I';
+                    const libro=Number(m[1]),titulo=Number(m[2]);
+                    if(libro<1||libro>{D:50,C:12,I:4,N:168}[tipo]||tipo!=='N'&&(!titulo||titulo>99))continue;
+                    const ref=[tipo,libro,...(m[2]?[titulo]:[]),...(m[3]?[Number(m[3])]:[])].join('.');
+                    if(!orientadas.has(ref)&&!citas.has(ref))citas.set(ref,'Cita en '+(obra.titulo||'una ficha bibliográfica'));
+                }
+            }
+            if(citas.size){const p=document.createElement('p');p.textContent='Citas detectadas en fichas relacionadas (comprobar pertinencia y numeración):';panel.append(p);for(const [ref,label] of [...citas].slice(0,8))linea(ref,label);}
+            if(!orientadas.size&&!citas.size){const p=document.createElement('p');p.textContent='No se ha identificado un pasaje concreto para esta consulta. Consulte los índices de fuentes.';panel.append(p);}
+            const nav=document.createElement('p');
+            for(const [t,label] of Object.entries({D:'Digesto',C:'Código',I:'Instituciones',N:'Novelas'})){const a=document.createElement('a');a.href=baseGrenoble+coleccionesRomanas[t];a.textContent=label;a.target='_blank';a.rel='noopener noreferrer';nav.append(a,document.createTextNode(' · '));}
+            const boe=document.createElement('a');boe.href='https://www.boe.es/biblioteca_juridica/publicacion.php?id=PUB-DR-2022-266';boe.textContent='Repertorio López-Rendo y Azaustre (BOE)';boe.target='_blank';boe.rel='noopener noreferrer';nav.append(boe);panel.append(nav);
         }
         function renderResultados() {
             const contenedor = document.getElementById('contenedorResultados');
