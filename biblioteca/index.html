@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Biblioteca de Ulpiano | Universidad de Murcia</title>
     <style>
+        .hero-section {padding-top:18px!important} .tarjeta details {padding:5px 0;border-bottom:1px solid #eee} .tarjeta h4{margin:0;color:#222} .tarjeta p{margin:8px 0} .filtros-pildora{margin-bottom:18px!important} #paginacion button{padding:9px 16px;border:1px solid #bbb;border-radius:6px;background:white;cursor:pointer} #paginacion button:disabled{opacity:.45;cursor:default} @media(max-width:600px){.caja-busqueda-gigante input{min-width:0;width:100%;padding:12px} header{padding:12px} header h1{font-size:1.35rem} .layout-resultados{grid-template-columns:1fr!important}}
         :root {
             --rojo-umu: #c60c30;
             --azul-ebsco: #005a9e;
@@ -96,17 +97,17 @@
         </a>
         <div class="header-titulos">
             <h1>Biblioteca de Ulpiano</h1>
-            <p>Repositorio dogmático y fuentes romanísticas</p>
+            <p>Biblioteca jurídica · investigación y fuentes</p>
         </div>
         <div style="width: 50px;"></div> 
     </header>
 
     <div class="hero-section">
-        <h2>¿Qué concepto desea investigar?</h2>
-        <p>Busque en nuestra base de datos doctrinal, consulte a la inteligencia artificial o acceda a su cuaderno de trabajo interactivo.</p>
+        <h2>¿Qué concepto jurídico desea investigar?</h2>
+        <p>Busque conceptos jurídicos en títulos, materias y resúmenes, o localice una obra por autor. Los documentos se consultan mediante el acceso institucional de la UMU.</p>
         
         <a href="https://notebooklm.google.com/notebook/7984d1ca-0bfe-4df1-a3b4-f875f9af3a22" target="_blank" class="notebook-btn-hero">
-            ✨ Chat con IA (NotebookLM)
+            ✨ Inventario Maestro · NotebookLM
         </a>
         
         <div style="margin-bottom: 25px;">
@@ -117,16 +118,18 @@
         </div>
 
         <div class="caja-busqueda-gigante">
-            <input type="text" id="cajaUnificada" placeholder="Ej. Fictio legis, Culpa levissima, Mancipatio..." onkeypress="if(event.key === 'Enter') ejecutarBusquedaGlobal()">
+            <input type="text" id="cajaUnificada" placeholder="Ej.: buena fe, posesión, responsabilidad civil, litis contestatio…" onkeypress="if(event.key === 'Enter') ejecutarBusquedaGlobal()">
             <button onclick="ejecutarBusquedaGlobal()">Buscar</button>
         </div>
 
+        <p id="estadoCatalogo" role="status" style="font-size:.9rem;color:#555">Cargando catálogo bibliográfico…</p>
+        <p style="font-size:.9rem"><a id="buscarFondo" href="#" target="_blank" rel="noopener noreferrer">Buscar en toda la Biblioteca Jurídica de OneDrive (acceso UMU)</a></p>
         <div class="filtros-pildora">
             <input type="radio" id="f-ambos" name="modoBusca" value="ambos">
-            <label for="f-ambos">Búsqueda Total</label>
+            <label for="f-ambos">Catálogo + UlpianoIA</label>
             
-            <input type="radio" id="f-doc" name="modoBusca" value="doctrina">
-            <label for="f-doc">Solo Doctrina (PDF)</label>
+            <input type="radio" id="f-doc" name="modoBusca" value="doctrina" checked>
+            <label for="f-doc">Buscar bibliografía</label>
             
             <input type="radio" id="f-ia" name="modoBusca" value="ulpiano">
             <label for="f-ia">Solo UlpianoIA</label>
@@ -145,9 +148,11 @@
         </div>
 
         <div class="columna-catalogo" id="columnaCatalogo">
-            <h3>📚 Doctrina Localizada</h3>
+            <section id="fuentesRomanas" style="margin-bottom:24px;padding:16px;background:#fff;border-radius:8px" aria-live="polite"></section>
+            <h3>📚 Bibliografía relacionada</h3>
             <div class="contador" id="contadorResultados">Esperando consulta...</div>
             <div class="lista-tarjetas" id="contenedorResultados"></div>
+            <div id="paginacion" style="display:flex;gap:12px;align-items:center;justify-content:center;margin:20px 0;flex-wrap:wrap"></div>
         </div>
     </div>
 
@@ -212,9 +217,9 @@
             
             <p>Bienvenido a la plataforma integrada de investigación romanística. Dependiendo de tu fase de estudio, debes utilizar la herramienta adecuada:</p>
             
-            <h4 style="color: var(--azul-ebsco); margin-bottom: 5px;">1. Solo Doctrina (Búsqueda de PDF)</h4>
-            <p style="margin-top: 0; font-size: 0.95rem;"><strong>Para qué sirve:</strong> Para localizar y descargar la bibliografía del repositorio privado de la Universidad.<br>
-            <strong>Cómo usar:</strong> Selecciona la píldora "Solo Doctrina", escribe tu concepto y pulsa buscar. Obtendrás las fichas y el botón para descargar el PDF original.</p>
+            <h4 style="color: var(--azul-ebsco); margin-bottom: 5px;">1. Catálogo bibliográfico</h4>
+            <p style="margin-top: 0; font-size: 0.95rem;"><strong>Para qué sirve:</strong> Para localizar fichas del catálogo y consultar las obras mediante el acceso institucional de la UMU.<br>
+            <strong>Cómo usar:</strong> Selecciona "Catálogo bibliográfico", escribe tu concepto y pulsa buscar. Obtendrás fichas paginadas y enlaces de búsqueda en OneDrive. Si una obra no figura, utiliza la búsqueda en el repositorio institucional.</p>
 
             <h4 style="color: var(--azul-ebsco); margin-bottom: 5px;">2. Solo UlpianoIA (El Oráculo Clásico)</h4>
             <p style="margin-top: 0; font-size: 0.95rem;"><strong>Para qué sirve:</strong> Para obtener definiciones rápidas, naturaleza jurídica y la evolución dogmática basada en fuentes primarias.<br>
@@ -244,24 +249,50 @@
 
     <script>
         const RUTA_REAL_ONEDRIVE = "https://univmurcia-my.sharepoint.com/my?id=%2Fpersonal%2Fadiaz-bautista_um_es%2FDocuments%2FBiblioteca%20Juridica%2FRepositorio_Doctorandos";
+        const RUTA_FONDO = RUTA_REAL_ONEDRIVE.replace(/%2FRepositorio_Doctorandos$/, '');
+        
+
+        const RUTA_DOCUMENTOS = new URL(RUTA_FONDO).origin + new URL(RUTA_FONDO).searchParams.get('id').split('/').map(encodeURIComponent).join('/');
+        function urlDocumento(ruta) { return RUTA_DOCUMENTOS + '/' + ruta.split('/').map(encodeURIComponent).join('/') + '?web=1'; }
         let catalogo = [];
         let errorCatalogo = false;
-
-        fetch('catalogo.json')
-            .then(response => { if (!response.ok) throw new Error("No se encontró el archivo"); return response.json(); })
-            .then(data => {
-                const obrasUnicas = new Map();
+        let cargado = false;
+        const PAGE_SIZE = 25;
+        let resultados = [], pagina = 0;
+        function campos(obra) {
+            return [obra.titulo, obra.autor, obra.ano, obra.tematica, obra.resumen, obra.fuentes,
+                obra.tematica_breve, obra.resumen_breve, obra.nuevo_name, obra.nuevo_nombre, obra.archivo_original,
+                obra.editorial, obra.revista, obra.isbn, obra.doi, obra.ruta_onedrive].filter(Boolean).join(' ');
+        }
+        // Agrupaciones de fichas existentes, contrastadas por contenido binario; sin rutas ni huellas.
+        const identidadCatalogo = {"1646":1606,"1647":1606,"1667":1624,"1784":1624,"1669":1625,"1785":1625,"1670":1626,"1829":1626,"1671":1627,"1679":1627,"1693":1627,"1699":1627,"1795":1627,"1826":1627,"1831":1627,"1839":1627,"1672":1628,"1673":1628,"1717":1628,"1719":1628,"1791":1628,"1866":1628,"1868":1628,"1875":1628,"1674":1629,"1801":1629,"1675":1630,"1803":1630,"1678":1631,"1696":1631,"1788":1631,"1836":1631,"1680":1632,"1808":1632,"1681":1633,"1851":1633,"1682":1634,"1815":1634,"1683":1635,"1816":1635,"1684":1636,"1817":1636,"1685":1637,"1700":1637,"1804":1637,"1819":1637,"1686":1638,"1823":1638,"1687":1639,"1856":1639,"1688":1640,"1848":1640,"1690":1641,"1828":1641,"1692":1643,"1830":1643,"1694":1644,"1695":1644,"1810":1644,"1834":1644,"1698":1646,"1701":1646,"1796":1646,"1838":1646,"1704":1648,"1844":1648,"1705":1649,"1852":1649,"1706":1650,"1878":1650,"1707":1651,"1861":1651,"1708":1652,"1786":1652,"1709":1653,"1824":1653,"1710":1654,"1812":1654,"1715":1656,"1874":1656,"1716":1657,"1873":1657,"1718":1658,"1798":1658,"1722":1659,"1859":1659,"2330":1659,"1724":1660,"1805":1660,"2329":1660,"1726":1661,"1820":1661,"1730":1663,"1806":1663,"1854":1663,"1731":1664,"1865":1664,"1732":1665,"1864":1665,"1733":1666,"1871":1666,"1734":1667,"1825":1667,"1735":1668,"1832":1668,"1736":1669,"1858":1669,"1738":1670,"1840":1670,"1739":1671,"1814":1671,"1740":1672,"1793":1672,"1741":1673,"1847":1673,"1744":1675,"1822":1675,"1749":1677,"1877":1677,"1750":1678,"1821":1678,"1757":1684,"1769":1684,"1768":1692,"1827":1692,"1772":1694,"1862":1694};
+        const cargaCatalogo = Promise.all([
+            fetch('catalogo.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Catálogo no disponible');return r.json();}),
+            fetch('catalogo-vinculos.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Vínculos no disponibles');return r.json();}).catch(()=>({enlaces:{}})),
+            fetch('catalogo-adicional.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Ampliación no disponible');return r.json();}).catch(()=>[])
+        ]).then(([data,mapa,adicionales]) => {
+                data = data.map((o,i)=>({...o,...mapa.enlaces[String(i)],identidad_documental:identidadCatalogo[i]})).concat(adicionales);
+                if (!Array.isArray(data)) throw new Error('Formato de catálogo inválido');
+                const obras = new Map();
                 data.forEach(obra => {
-                    const tituloLimpio = normalizarTexto(obra.titulo || "");
-                    const autorLimpio = normalizarTexto(obra.autor || "");
-                    const claveUnica = tituloLimpio + "_" + autorLimpio;
-                    if (!obrasUnicas.has(claveUnica)) obrasUnicas.set(claveUnica, obra);
+                    const clave = obra.grupo_contenido ? 'contenido:'+obra.grupo_contenido+':'+normalizarTexto([obra.titulo,obra.autor,obra.ano].join('|')) : JSON.stringify([obra.titulo, obra.autor, obra.ano, obra.nuevo_name, obra.nuevo_nombre, obra.archivo_original, obra.resumen, obra.fuentes, obra.tematica]);
+                    if (!obras.has(clave)) obras.set(clave, {...obra, indice:normalizarTexto(campos(obra))}); else obras.get(clave).indice += ' '+normalizarTexto(campos(obra));
                 });
-                catalogo = Array.from(obrasUnicas.values());
-            }).catch((err) => {
-                console.error("Error al cargar catalogo.json:", err);
+                catalogo = [...obras.values()];
+                cargado = true;
+                document.getElementById('estadoCatalogo').textContent = catalogo.length.toLocaleString('es-ES') + ' fichas bibliográficas · búsqueda adicional en OneDrive · no es texto completo';
+            }).catch(() => {
                 errorCatalogo = true;
+                document.getElementById('estadoCatalogo').textContent = 'No se pudo cargar el catálogo. Puede consultar OneDrive.';
             });
+        function urlFondo(termino) {
+            return RUTA_FONDO + (termino ? '&q=' + encodeURIComponent(termino) : '');
+        }
+        const enlaceFondo = document.getElementById('buscarFondo');
+        const caja = document.getElementById('cajaUnificada');
+        function actualizarEnlace() { enlaceFondo.href = urlFondo(caja.value.trim()); }
+        caja.addEventListener('input', actualizarEnlace);
+        actualizarEnlace();
 
         function abrirGuia(event) { event.preventDefault(); document.getElementById('modalGuia').style.display = 'block'; }
         function cerrarGuia() { document.getElementById('modalGuia').style.display = 'none'; }
@@ -314,42 +345,304 @@
             return !texto ? "" : String(texto).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
         }
 
-        function filtrarCatalogo(textoBusqueda) {
+        // Equivalencias terminológicas orientativas, no identidad dogmática entre sistemas.
+        const conceptos = [
+            ['furtum','hurto','furtis','furti','furto','diebstahl','theft','vol de chose'],
+            ['compraventa','emptio venditio','compravendita','kaufvertrag','contrat de vente','contract of sale'],
+            ['buena fe','bona fides','bona fide','buona fede','treu und glauben','bonne foi','good faith'],
+            ['posesion','possessio','possesso','besitz','possession'],
+            ['propiedad','dominium','proprieta','eigentum','propriete','ownership'],
+            ['usufructo','ususfructus','usufrutto','niessbrauch','usufruit','usufruct'],
+            ['responsabilidad civil','responsabilita civile','zivilrechtliche haftung','responsabilite civile','civil liability'],
+            ['enriquecimiento injustificado','enriquecimiento sin causa','arricchimento senza causa','ungerechtfertigte bereicherung','enrichissement injustifie','unjust enrichment'],
+            ['prescripcion adquisitiva','usucapion','usucapio','usucapione','ersitzung','prescription acquisitive','acquisitive prescription'],
+            ['mandato','mandatum','mandat','auftrag','mandate'],
+            ['deposito','depositum','deposito','verwahrung','depot','deposit'],
+            ['mutuo','mutuum','darlehen','pret de consommation','loan for consumption'],
+            ['servidumbres','servidumbre','servitus','servitutes','servitu','dienstbarkeit','servitude','easement'],
+            ['novacion','novatio','novazione','novation','schuldumschaffung'],
+            ['sucesion intestada','successione intestata','gesetzliche erbfolge','succession ab intestat','intestate succession'],
+            ['litis contestatio','litiscontestatio','contestazione della lite','streitbefestigung'],
+            ['procedimiento formulario','proceso formulario','processo formulare','procedura formulare','formularprozess','procedure formulaire','formulary procedure'],
+            ['arrendamiento','locatio conductio','locazione','mietvertrag','louage','lease'],
+            ['sociedad contractual','societas','contratto di societa','gesellschaftsvertrag','contrat de societe','partnership agreement']
+        ].map(grupo=>[...new Set(grupo.map(normalizarTexto))]);
+        function alternativasConceptuales(frase) {
+            const grupo=conceptos.find(g=>g.includes(frase));
+            return grupo ? grupo.filter(t=>t!==frase) : [];
+        }
+        function coincidenciaExacta(texto, frase) {
+            return (' '+texto+' ').includes(' '+frase+' ');
+        }
+
+        function puntuarConcepto(o, frase, terminos) {
+            const campos = [[o.titulo,12],[o.tematica,11],[o.tematica_breve,10],[o.autor,10],[o.fuentes,7],[o.resumen,5],[o.resumen_breve,5]];
+            return campos.reduce((total,[valor,peso])=>{
+                const texto=normalizarTexto(valor);
+                return total+(texto.includes(frase)?peso*3:0)+terminos.reduce((n,t)=>n+(texto.includes(t)?peso:0),0);
+            },0);
+        }
+        const baseIndice='indice/';
+        let estadoIndice='no disponible';
+        const cacheFragmentos=new Map();
+        async function jsonIndice(nombre) {
+            const r=await fetch(baseIndice+nombre);
+            if(!r.ok)throw Error('Índice no disponible');
+            return r.json();
+        }
+        const cargaIndice=jsonIndice('manifest.json').then(async m=>{
+            if(m.version!==1||(m.revision_privada!==false && !['localhost','127.0.0.1','[::1]'].includes(location.hostname))||!Array.isArray(m.fragmentos))throw Error('Índice no publicado');
+            const docs=await jsonIndice('documentos.json');
+            if(!Array.isArray(docs)||docs.length!==m.documentos)throw Error('Índice incoherente');
+            return {docs,fragmentos:new Set(m.fragmentos)};
+        }).catch(()=>null);
+        function fragmentoTermino(t) {
+            let h=0;for(const c of t)h=(31*h+c.codePointAt(0))%1024;
+            return h.toString(16).padStart(3,'0');
+        }
+        async function buscarIndice(variantes) {
+            const indice=await cargaIndice;if(!indice)return [];
+            const encontrados=new Map();
+            const stop=new Set(['el','la','los','las','de','del','en','y','o','un','una','sobre','por','para','con','a','al','of','the','and','di','des','du','und']);
+            for(const variante of variantes){
+                const tokens=[...new Set(variante.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().match(/\p{L}{2,50}/gu)||[])].filter(t=>!stop.has(t));
+                if(!tokens.length||tokens.length>12)continue;
+                const listas=await Promise.all(tokens.map(async t=>{
+                    const k=fragmentoTermino(t);
+                    if(!indice.fragmentos.has(k))return [];
+                    if(!cacheFragmentos.has(k)){
+                        if(cacheFragmentos.size>=32)cacheFragmentos.delete(cacheFragmentos.keys().next().value);
+                        cacheFragmentos.set(k,jsonIndice(k+'.json').catch(e=>{cacheFragmentos.delete(k);throw e;}));
+                    }
+                    const datos=await cacheFragmentos.get(k);
+                    return Object.hasOwn(datos,t)?datos[t]:[];
+                }));
+                const mapas=listas.map(l=>new Map(l)).sort((a,b)=>a.size-b.size);
+                for(const [id,f] of mapas[0]){
+                    if(!mapas.every(m=>m.has(id)))continue;
+                    const ruta=indice.docs[id];
+                    if(typeof ruta!=='string'||!ruta.endsWith('.pdf')&&!ruta.endsWith('.PDF')||ruta.split('/').some(p=>!p||p==='.'||p==='..'))continue;
+                    const score=mapas.reduce((n,m)=>n+Math.log1p(m.get(id))*Math.log(1+indice.docs.length/(1+m.size)),0);
+                    const previo=encontrados.get(ruta);
+                    if(!previo||score>previo.score)encontrados.set(ruta,{ruta,score,variante});
+                }
+            }
+            estadoIndice='disponible';
+            return [...encontrados.values()];
+        }
+        function esFichaDigesto(o){
+            return /domini nostri sacratissimi principis iustiniani|digestorum seu pandectarum/.test(normalizarTexto(o.titulo));
+        }
+        function esArchivoAuxiliar(ruta){
+            return /^(LIBROS_CORRUPTOS|REPOSITORIO_FINAL_80MB|REPOSITORIO_LIMPIO_DEFINITIVO|biblioulpiano)\//i.test(ruta||'');
+        }
+        function fichaDesdeRuta(ruta){
+            const nombre=ruta.split('/').pop().replace(/\.pdf$/i,'');
+            const m=nombre.match(/^(.+?)[_ ]+(1[5-9]\d{2}|20\d{2})[_ ]+(.+)$/u);
+            const limpia=v=>v.replaceAll('_',' ').replace(/\s+/g,' ').trim();
+            if(m&&/^[\p{L}\p{M} .,_'-]+$/u.test(m[1])&&!/^(autor|varios|no identificado)$/i.test(limpia(m[1]))){
+                return {titulo:limpia(m[3]),autor:limpia(m[1]),ano:m[2],ruta_onedrive:ruta,origen:'Datos inferidos del nombre del archivo; comprobar en el original.'};
+            }
+            const sinFecha=nombre.match(/^(.+?)[_ ]+(?:ANO[_ -]*(?:NO[_ -]*)?IDENTIFICADO|NO[_ -]IDENTIFICADO|ND)[_ ]+(.+)$/i);
+            if(sinFecha&&/^[\p{L}\p{M} .,_'-]+$/u.test(sinFecha[1]))return {titulo:limpia(sinFecha[2]),autor:limpia(sinFecha[1]),ruta_onedrive:ruta,origen:'Datos inferidos del nombre del archivo; año pendiente de comprobación.'};
+            return {titulo:limpia(nombre),ruta_onedrive:ruta,origen:'Título y autor pendientes de comprobación; se muestra el nombre del archivo.'};
+        }
+        function nombresObra(o){
+            return [o.ruta_onedrive?.split('/').pop(),o.nuevo_name,o.nuevo_nombre,o.archivo_original].filter(n=>typeof n==='string'&&n.trim()&&!/^no identificado$/i.test(n.trim())).map(n=>n.normalize('NFC').toLowerCase().trim());
+        }
+        function claveBibliografica(o){
+            const t=normalizarTexto(o.titulo),a=normalizarTexto(o.autor),y=normalizarTexto(o.ano);
+            return t.length>=12&&a&& !/no identificado|desconocido|varios/.test(a)&& !/sin titulo|no identificado/.test(t)?JSON.stringify([t,a,y]):'';
+        }
+        function deduplicarResultados(lista){
+            const padres=lista.map((_,i)=>i),claves=new Map(),titulos=new Map();
+            const fechas=lista.map(({obra:o})=>new Set(String(o.ano||'').match(/\b(?:1[5-9]\d{2}|20\d{2})\b/g)||[]));
+            const autores=lista.map(({obra:o})=>normalizarTexto(o.autor).split(' ').filter(t=>t.length>1&&!['de','del','la','los','no','identificado','autor','desconocido','varios'].includes(t)));
+            function compatible(a,b){return a.length&&b.length&&(a.every(t=>b.includes(t))||b.every(t=>a.includes(t)));}
+            function raiz(i){while(padres[i]!==i){padres[i]=padres[padres[i]];i=padres[i];}return i;}
+            function unir(i,j){const a=raiz(i),b=raiz(j);if(a===b)return;padres[a]=b;for(const y of fechas[a])fechas[b].add(y);}
+            // Identidad por ruta, huella ya publicada o ficha bibliográfica coincidente.
+            lista.forEach(({obra:o},i)=>{
+                const b=claveBibliografica(o);
+                const keys=[o.ruta_onedrive&&'ruta:'+o.ruta_onedrive,o.grupo_contenido&&'grupo:'+o.grupo_contenido,o.identidad_documental&&'identidad:'+o.identidad_documental,b&&'biblio:'+b].filter(Boolean);
+                for(const k of keys){if(claves.has(k))unir(i,claves.get(k));else claves.set(k,i);}
+            });
+            // Un título específico y un autor abreviado compatible permiten reunir fichas incompletas.
+            // Las fechas explícitas incompatibles no se fusionan por semejanza bibliográfica.
+            lista.forEach(({obra:o},i)=>{
+                const t=normalizarTexto(o.titulo);
+                if(t.length<22||!autores[i].length)return;
+                if(!titulos.has(t))titulos.set(t,[]);
+                titulos.get(t).push(i);
+            });
+            for(const ids of titulos.values()){
+                ids.sort((i,j)=>fechas[j].size-fechas[i].size);
+                for(let x=0;x<ids.length;x++)for(let y=0;y<x;y++){
+                    const i=ids[x],j=ids[y],a=raiz(i),b=raiz(j);
+                    if(a===b||!compatible(autores[i],autores[j]))continue;
+                    if(fechas[a].size&&fechas[b].size&&![...fechas[a]].some(v=>fechas[b].has(v)))continue;
+                    unir(i,j);
+                }
+            }
+            const grupos=new Map();
+            lista.forEach((r,i)=>{
+                const k=raiz(i),prev=grupos.get(k);
+                if(!prev){grupos.set(k,{...r});return;}
+                const calidad=x=>(x.obra.origen?0:4)+(x.obra.ruta_onedrive?4:0)+(x.obra.resumen?1:0)+(/\b\d{4}\b/.test(x.obra.ano||'')?2:0)+Math.min(2,normalizarTexto(x.obra.autor).split(' ').length/3);
+                const mejor=calidad(r)>calidad(prev)?r:prev,otro=mejor===r?prev:r;
+                grupos.set(k,{...mejor,obra:{...otro.obra,...mejor.obra,ruta_onedrive:mejor.obra.ruta_onedrive||otro.obra.ruta_onedrive,autor:normalizarTexto(mejor.obra.autor).length>=normalizarTexto(otro.obra.autor).length?mejor.obra.autor:otro.obra.autor,ano:/\b\d{4}\b/.test(mejor.obra.ano||'')?mejor.obra.ano:otro.obra.ano||mejor.obra.ano},score:Math.max(r.score,prev.score),texto:r.texto||prev.texto});
+            });
+            return [...grupos.values()].sort((a,b)=>b.score-a.score);
+        }
+        let versionBusqueda = 0;
+        async function filtrarCatalogo(textoBusqueda) {
+            const version = ++versionBusqueda;
+            const contador = document.getElementById('contadorResultados');
+            contador.textContent = 'Cargando catálogo…';
+            await cargaCatalogo;
+            if (version !== versionBusqueda) return;
+            if (errorCatalogo || !cargado) {
+                contador.textContent = 'Catálogo no disponible. Utilice la búsqueda institucional en OneDrive.';
+                document.getElementById('contenedorResultados').replaceChildren();
+                document.getElementById('paginacion').replaceChildren();
+                return;
+            }
+            const palabras = normalizarTexto(textoBusqueda).split(' ').filter(Boolean);
+            const omitidas = new Set(['el','la','los','las','de','del','en','y','o','un','una','unos','unas','sobre','por','para','con','a','al']);
+            const relevantes = palabras.filter(t => !omitidas.has(t));
+            const terminos = relevantes.length ? [...new Set(relevantes)] : palabras;
+            const frase = palabras.join(' ');
+            const alternativas=alternativasConceptuales(frase);
+            resultados = terminos.length ? catalogo.flatMap(o=>{
+                const literal=terminos.every(t=>o.indice.includes(t));
+                const equivalente=alternativas.find(t=>coincidenciaExacta(o.indice,t));
+                if(!literal && !equivalente)return [];
+                return [{obra:o,score:literal?100+puntuarConcepto(o,frase,terminos):puntuarConcepto(o,equivalente,equivalente.split(' ')),equivalente:literal?'':equivalente}];
+            }).sort((a,b)=>b.score-a.score || String(a.obra.titulo||'').localeCompare(String(b.obra.titulo||''),'es')) : [];
+            try {
+                const hits=await buscarIndice([textoBusqueda,...alternativas]);
+                if(version!==versionBusqueda)return;
+                const porRuta=new Map(catalogo.filter(o=>o.ruta_onedrive).map(o=>[o.ruta_onedrive,o]));
+                const indice=await cargaIndice;
+                const rutasPorNombre=new Map();
+                for(const ruta of (indice?.docs||[])){const k=ruta.split('/').pop().normalize('NFC').toLowerCase();if(rutasPorNombre.has(k))rutasPorNombre.set(k,null);else rutasPorNombre.set(k,ruta);}
+                for(const o of catalogo){
+                    if(o.ruta_onedrive&&indice?.docs.includes(o.ruta_onedrive))continue;
+                    const candidatas=[...new Set(nombresObra(o).map(n=>rutasPorNombre.get(n)).filter(Boolean))];
+                    if(candidatas.length===1){if(!porRuta.has(candidatas[0]))porRuta.set(candidatas[0],o);for(const r of resultados)if(r.obra===o)r.obra={...o,ruta_onedrive:candidatas[0]};}
+                }
+                const presentes=new Map(resultados.filter(r=>r.obra.ruta_onedrive).map(r=>[r.obra.ruta_onedrive,r]));
+                for(const h of hits){
+                    if(esArchivoAuxiliar(h.ruta))continue;
+                    if(presentes.has(h.ruta)){presentes.get(h.ruta).texto=true;continue;}
+                    const ficha=porRuta.get(h.ruta); const obra=ficha?{...ficha,ruta_onedrive:h.ruta}:fichaDesdeRuta(h.ruta);
+                    resultados.push({obra,score:h.score*(obra.autor?1:0.35),texto:true,equivalente:''});
+                }
+                resultados.sort((a,b)=>b.score-a.score);
+            } catch(e){estadoIndice='no disponible';}
+            if(version!==versionBusqueda)return;
+            resultados=deduplicarResultados(resultados.filter(r=>r.obra.ruta_onedrive&&!esArchivoAuxiliar(r.obra.ruta_onedrive)).map(r=>{
+                if(/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)))r.obra={...r.obra,...fichaDesdeRuta(r.obra.ruta_onedrive)};
+                return r;
+            })).filter(r=>r.obra.ruta_onedrive&&!/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)));
+            await mostrarFuentesRomanas(textoBusqueda,version);
+            if(version!==versionBusqueda)return;
+            pagina=0;
+            renderResultados();
+        }
+        const baseGrenoble='https://droitromain.univ-grenoble-alpes.fr/Corpus/';
+        // Buscar en las rúbricas antiguas, nunca en citas incidentales de artículos.
+        const cargaRubricas=fetch('rubricas.json').then(r=>{if(!r.ok)throw Error();return r.json()}).catch(()=>[]);
+        const equivalenciasRubricas=[
+          ['furtum hurto hurto romano','furt','D.47.2 C.6.2 I.4.1 D.13.1'],
+          ['plagium plagio','plagi','D.48.15 C.9.20'],
+          ['compraventa venta emptio venditio','emption vendition','D.18.1 C.4.38 I.3.23'],
+          ['posesion possessio','possess','D.41.2'],
+          ['propiedad dominio dominium','domini','D.41.1'],
+          ['usucapion usucapio prescripcion adquisitiva','usucap','D.41.3 I.2.6'],
+          ['usufructo usufructus','fruct','D.7.1 I.2.4'],
+          ['matrimonio nuptiae','nupti','I.1.10'],
+          ['arrendamiento locatio conductio','location conduction','D.19.2 C.4.65 I.3.24'],
+          ['mandato mandatum','mandat','D.17.1 C.4.35 I.3.26'],
+          ['deposito depositum','deposit','D.16.3 C.4.34'],
+          ['prestamo mutuo mutuum','mutu','D.12.1'],
+          ['herencia intestada sucesion intestada','intestat','I.3.1 N.118'],
+          ['testamento testamentum','testament',''],
+          ['legado legatum','legat','I.2.20'],
+          ['esclavitud servitus esclavo','serv',''],
+          ['tutela tutor','tutel tutor','I.1.13'],
+          ['fianza fideiussio','fideiuss','D.46.1 I.3.20'],
+          ['dolo dolus','dol','D.4.3 D.44.4'],
+          ['miedo metus','metus','D.4.2 D.44.4'],
+          ['apelacion appellatio','appell','D.49.1 N.115.1'],
+          ['cosa juzgada res iudicata','iudicat','D.42.1 D.44.2'],
+          ['responsabilidad aquiliana lex aquilia','aquili','D.9.2 I.4.3'],
+          ['servidumbre servidumbres','servitut','D.8.1 I.2.3'],
+          ['obligacion obligaciones obligatio','obligat','I.3.13'],
+          ['desheredacion exheredatio','exhered','I.2.13 N.115.3'],
+          ['sucesion intestada','intestat','N.118.1 N.118.2 N.118.3'],
+          ['donacion donatio','donat','I.2.7'],
+          ['novacion novatio','novat','D.46.2'],
+          ['compensacion compensatio','compensat',''],
+          ['pacto pactum','pact','D.2.14'],
+          ['jurisdiccion iurisdictio','iurisdict','D.2.1']
+        ];
+        function buscarRubricas(query,rows){
+            const q=normalizarTexto(query), tokens=q.split(' ').filter(t=>t.length>2&&!['del','las','los','una','por','que','con','sobre'].includes(t));
+            const prior=new Set(),stems=new Set();
+            for(const [alias,stem,refs] of equivalenciasRubricas){
+                if(alias===q||alias.split(' ').includes(q)|| (q.length>4&&alias.includes(q))){stem.split(' ').forEach(t=>stems.add(t));refs.split(' ').filter(Boolean).forEach(t=>prior.add(t));}
+            }
+            const extras=[['N.115.1','appellatio','Nov115.htm','CAPUT I.'],['N.115.3','exheredatio','Nov115.htm','CAPUT III.'],...['I','II','III'].map((n,i)=>['N.118.'+(i+1),'intestat','Nov118.htm','CAPUT '+n+'.'])];
+            return [...rows,...extras].map(r=>{
+                const [ref,title]=r;const literal=normalizarTexto(title), words=literal.split(' ');
+                const direct=prior.has(ref)||normalizarTexto(ref)===q;
+                const match=tokens.length&&tokens.every(t=>words.some(w=>w===t||(t.length>=5&&w.startsWith(t.slice(0,-1)))));
+                const stemMatch=[...stems].some(t=>words.some(w=>w.startsWith(t)));
+                return {r,score:direct?100:match?50:stemMatch?20:0};
+            }).filter(x=>x.score).sort((a,b)=>b.score-a.score||a.r[0].localeCompare(b.r[0],undefined,{numeric:true})).slice(0,16).map(x=>x.r);
+        }
+        async function mostrarFuentesRomanas(consulta,version){
+            const rows=await cargaRubricas;if(version!==versionBusqueda)return;
+            const panel=document.getElementById('fuentesRomanas');panel.replaceChildren();
+            const h=document.createElement('h3');h.textContent='Fuentes jurídicas romanas';panel.append(h);
+            const refs=buscarRubricas(consulta,rows);
+            for(const [ref,title,file,anchor] of refs){
+                const p=document.createElement('p'),a=document.createElement('a');
+                a.textContent='Consultar '+ref.replace(/^I\./,'Inst. ').replace(/^N\./,'Nov. ');
+                a.href=baseGrenoble+file+(anchor?'#:~:text='+encodeURIComponent(anchor):'');
+                a.target='_blank';a.rel='noopener noreferrer';p.append(a);panel.append(p);
+            }
+            if(!refs.length){const p=document.createElement('p');p.textContent='No se ha localizado una rúbrica específica.';panel.append(p);}
+        }
+        function renderResultados() {
             const contenedor = document.getElementById('contenedorResultados');
             const contador = document.getElementById('contadorResultados');
-            
-            if (errorCatalogo) {
-                contador.innerText = "⚠️ Error de conexión";
-                contenedor.innerHTML = '<div style="background-color:#ffebee; color:#c60c30; padding:15px; border-radius:8px; border-left: 5px solid #c60c30;"><strong>No se pudo leer la base de datos local.</strong><br>Debes subir los archivos a tu servidor web para que funcione.</div>';
-                return;
+            const nav = document.getElementById('paginacion');
+            contenedor.replaceChildren(); nav.replaceChildren();
+            contador.textContent = resultados.length.toLocaleString('es-ES') + ' resultados · '+(estadoIndice==='disponible'?'catálogo e índice de términos':'catálogo bibliográfico (índice de términos no disponible)');
+            if (!resultados.length) {
+                const p=document.createElement('p'); p.textContent='Sin coincidencias en el catálogo local. Pruebe la búsqueda en el repositorio institucional de OneDrive.'; contenedor.append(p); return;
             }
-
-            const terminos = normalizarTexto(textoBusqueda).split(' '); 
-            const filtrados = catalogo.filter(obra => {
-                const cadenaLimpia = normalizarTexto(`${obra.titulo || ''} ${obra.autor || ''} ${obra.tematica || ''} ${obra.resumen || ''}`);
-                return terminos.every(t => cadenaLimpia.includes(t));
-            });
-
-            contador.innerText = `Obras encontradas: ${filtrados.length}`;
-            contenedor.innerHTML = '';
-
-            if (filtrados.length === 0) {
-                contenedor.innerHTML = '<p style="color:#666; font-style:italic;">No se han encontrado resultados en la base de datos local.</p>';
-                return;
+            const inicio=pagina*PAGE_SIZE;
+            for (const {obra,equivalente,texto:coincideTexto} of resultados.slice(inicio,inicio+PAGE_SIZE)) {
+                const tarjeta=document.createElement('article'); tarjeta.className='tarjeta';
+                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h); if(coincideTexto){const aviso=document.createElement("small");aviso.style.display="block";aviso.textContent="Términos presentes en el texto (no necesariamente juntos)";tarjeta.append(aviso);} if(obra.origen){const aviso=document.createElement('small');aviso.style.display='block';aviso.textContent=obra.origen;tarjeta.append(aviso);} if(equivalente){const nota=document.createElement('small');nota.style.display='block';nota.textContent='Coincidencia terminológica relacionada: '+equivalente;tarjeta.append(nota);}
+                const p=document.createElement('p'); p.textContent=(obra.autor||'Autor no identificado')+' ('+(obra.ano||'año no identificado')+')'; tarjeta.append(p);
+                for (const [etiqueta,valor] of [['Materia',obra.tematica],['Fuentes',obra.fuentes],['Resumen',obra.resumen]]) {
+                    if (!valor || valor==='No identificado') continue;
+                    const detalle=document.createElement('details'); const titulo=document.createElement('summary'); titulo.textContent=etiqueta; const texto=document.createElement('p'); texto.textContent=valor; detalle.append(titulo,texto); tarjeta.append(detalle);
+                }
+                const nombres=[obra.nuevo_name,obra.nuevo_nombre,obra.archivo_original].filter(n=>typeof n==='string' && n.trim() && !/^no identificado$/i.test(n.trim()));
+                const nombre=nombres[0] || obra.titulo || '';
+                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=urlDocumento(obra.ruta_onedrive); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent='Abrir documento · acceso UMU'; tarjeta.append(enlace);
+                contenedor.append(tarjeta);
             }
-
-            filtrados.slice(0, 50).forEach(obra => {
-                const nombreArchivo = obra.nuevo_nombre || obra.archivo_original || "";
-                const tarjeta = document.createElement('div');
-                tarjeta.className = 'tarjeta';
-                tarjeta.innerHTML = `
-                    <h4 style="margin:0 0 5px 0; color:#111; font-size:1.1rem;">${obra.titulo || 'Sin título'}</h4>
-                    <p style="font-size:0.9rem; color:#666; margin-bottom:10px;"><strong>${obra.autor || 'Autor desconocido'}</strong> (${obra.ano || '-'})</p>
-                    <p style="font-size:0.9rem; margin-bottom:15px; line-height:1.4;">${obra.resumen ? obra.resumen.substring(0,150) + '...' : 'Sin resumen disponible.'}</p>
-                    <button class="btn-onedrive" onclick="window.open('${RUTA_REAL_ONEDRIVE}&q=${encodeURIComponent(nombreArchivo)}', '_blank')">Descargar PDF</button>
-                `;
-                contenedor.appendChild(tarjeta);
-            });
+            const total=Math.ceil(resultados.length/PAGE_SIZE);
+            const anterior=document.createElement('button'); anterior.textContent='Anterior'; anterior.disabled=pagina===0; anterior.onclick=()=>{pagina--;renderResultados();};
+            const siguiente=document.createElement('button'); siguiente.textContent='Siguiente'; siguiente.disabled=pagina>=total-1; siguiente.onclick=()=>{pagina++;renderResultados();};
+            const estado=document.createElement('span'); estado.textContent='Página '+(pagina+1)+' de '+total;
+            nav.append(anterior,estado,siguiente);
         }
 
         async function consultarUlpiano(termino) {
