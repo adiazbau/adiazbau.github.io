@@ -434,22 +434,42 @@
             return t.length>=12&&a&& !/no identificado|desconocido|varios/.test(a)&& !/sin titulo|no identificado/.test(t)?JSON.stringify([t,a,y]):'';
         }
         function deduplicarResultados(lista){
-            const padres=lista.map((_,i)=>i),claves=new Map();
+            const padres=lista.map((_,i)=>i),claves=new Map(),titulos=new Map();
+            const fechas=lista.map(({obra:o})=>new Set(String(o.ano||'').match(/\b(?:1[5-9]\d{2}|20\d{2})\b/g)||[]));
+            const autores=lista.map(({obra:o})=>normalizarTexto(o.autor).split(' ').filter(t=>t.length>1&&!['de','del','la','los','no','identificado','autor','desconocido','varios'].includes(t)));
+            function compatible(a,b){return a.length&&b.length&&(a.every(t=>b.includes(t))||b.every(t=>a.includes(t)));}
             function raiz(i){while(padres[i]!==i){padres[i]=padres[padres[i]];i=padres[i];}return i;}
-            function unir(i,j){padres[raiz(i)]=raiz(j);}
+            function unir(i,j){const a=raiz(i),b=raiz(j);if(a===b)return;padres[a]=b;for(const y of fechas[a])fechas[b].add(y);}
             // Identidad por ruta, huella ya publicada o ficha bibliográfica coincidente.
             lista.forEach(({obra:o},i)=>{
                 const b=claveBibliografica(o);
                 const keys=[o.ruta_onedrive&&'ruta:'+o.ruta_onedrive,o.grupo_contenido&&'grupo:'+o.grupo_contenido,b&&'biblio:'+b].filter(Boolean);
                 for(const k of keys){if(claves.has(k))unir(i,claves.get(k));else claves.set(k,i);}
             });
+            // Un título específico y un autor abreviado compatible permiten reunir fichas incompletas.
+            // Las fechas explícitas incompatibles no se fusionan por semejanza bibliográfica.
+            lista.forEach(({obra:o},i)=>{
+                const t=normalizarTexto(o.titulo);
+                if(t.length<22||!autores[i].length)return;
+                if(!titulos.has(t))titulos.set(t,[]);
+                titulos.get(t).push(i);
+            });
+            for(const ids of titulos.values()){
+                ids.sort((i,j)=>fechas[j].size-fechas[i].size);
+                for(let x=0;x<ids.length;x++)for(let y=0;y<x;y++){
+                    const i=ids[x],j=ids[y],a=raiz(i),b=raiz(j);
+                    if(a===b||!compatible(autores[i],autores[j]))continue;
+                    if(fechas[a].size&&fechas[b].size&&![...fechas[a]].some(v=>fechas[b].has(v)))continue;
+                    unir(i,j);
+                }
+            }
             const grupos=new Map();
             lista.forEach((r,i)=>{
                 const k=raiz(i),prev=grupos.get(k);
                 if(!prev){grupos.set(k,{...r});return;}
-                const calidad=x=>(x.obra.origen?0:4)+(x.obra.ruta_onedrive?2:0)+(x.obra.resumen?1:0);
+                const calidad=x=>(x.obra.origen?0:4)+(x.obra.ruta_onedrive?4:0)+(x.obra.resumen?1:0)+(/\b\d{4}\b/.test(x.obra.ano||'')?2:0)+Math.min(2,normalizarTexto(x.obra.autor).split(' ').length/3);
                 const mejor=calidad(r)>calidad(prev)?r:prev,otro=mejor===r?prev:r;
-                grupos.set(k,{...mejor,obra:{...otro.obra,...mejor.obra,ruta_onedrive:mejor.obra.ruta_onedrive||otro.obra.ruta_onedrive},score:Math.max(r.score,prev.score),texto:r.texto||prev.texto});
+                grupos.set(k,{...mejor,obra:{...otro.obra,...mejor.obra,ruta_onedrive:mejor.obra.ruta_onedrive||otro.obra.ruta_onedrive,autor:normalizarTexto(mejor.obra.autor).length>=normalizarTexto(otro.obra.autor).length?mejor.obra.autor:otro.obra.autor,ano:/\b\d{4}\b/.test(mejor.obra.ano||'')?mejor.obra.ano:otro.obra.ano||mejor.obra.ano},score:Math.max(r.score,prev.score),texto:r.texto||prev.texto});
             });
             return [...grupos.values()].sort((a,b)=>b.score-a.score);
         }
