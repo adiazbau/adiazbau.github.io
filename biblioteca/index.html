@@ -529,7 +529,7 @@
                 for(const o of catalogo){
                     if(o.ruta_onedrive&&indice?.docs.includes(o.ruta_onedrive))continue;
                     const candidatas=[...new Set(nombresObra(o).map(n=>rutasPorNombre.get(n)).filter(Boolean))];
-                    if(candidatas.length===1&&!porRuta.has(candidatas[0]))porRuta.set(candidatas[0],o);
+                    if(candidatas.length===1){if(!porRuta.has(candidatas[0]))porRuta.set(candidatas[0],o);for(const r of resultados)if(r.obra===o)r.obra={...o,ruta_onedrive:candidatas[0]};}
                 }
                 const presentes=new Map(resultados.filter(r=>r.obra.ruta_onedrive).map(r=>[r.obra.ruta_onedrive,r]));
                 for(const h of hits){
@@ -541,65 +541,79 @@
                 resultados.sort((a,b)=>b.score-a.score);
             } catch(e){estadoIndice='no disponible';}
             if(version!==versionBusqueda)return;
-            resultados=deduplicarResultados(resultados.filter(r=>!esArchivoAuxiliar(r.obra.ruta_onedrive))).filter(r=>(!esFichaDigesto(r.obra)||r.obra.ruta_onedrive)&&(r.obra.ruta_onedrive||! /^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo))));
-            mostrarFuentesRomanas(textoBusqueda,resultados);
+            resultados=deduplicarResultados(resultados.filter(r=>r.obra.ruta_onedrive&&!esArchivoAuxiliar(r.obra.ruta_onedrive)).map(r=>{
+                if(/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)))r.obra={...r.obra,...fichaDesdeRuta(r.obra.ruta_onedrive)};
+                return r;
+            })).filter(r=>r.obra.ruta_onedrive&&!/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)));
+            await mostrarFuentesRomanas(textoBusqueda,version);
+            if(version!==versionBusqueda)return;
             pagina=0;
             renderResultados();
         }
         const baseGrenoble='https://droitromain.univ-grenoble-alpes.fr/Corpus/';
-        const coleccionesRomanas={D:'digest.htm',C:'codjust.htm',I:'iust_institut.html',N:'Novellae.htm'};
-        const librosComprobados={'D.47':'d-47.htm','C.6':'CJ6.htm','I.4':'just4.gr.htm','D.18':'d-18.htm','D.41':'d-41.htm','C.4':'CJ4.htm','I.3':'just3.gr.htm','N.118':'Nov118.htm'};
-        const referenciasTematicas=[
-            ['furtum',[['D.47.2','Hurto (De furtis)'],['I.4.1','Obligaciones nacidas de delito: hurto'],['C.6.2','Hurto y corrupción de esclavo']]],
-            ['compraventa',[['D.18.1','Celebración de la compraventa'],['C.4.38','Celebración de la compraventa'],['I.3.23','Compraventa']]],
-            ['posesion',[['D.41.2','Adquisición y pérdida de la posesión']]],
-            ['propiedad',[['D.41.1','Adquisición del dominio']]],
-            ['prescripcion adquisitiva',[['D.41.3','Usucapión']]],
-            ['mandato',[['C.4.35','Mandato'],['I.3.26','Mandato']]],
-            ['deposito',[['C.4.34','Depósito']]],
-            ['arrendamiento',[['C.4.65','Arrendamiento'],['I.3.24','Arrendamiento']]],
-            ['sociedad contractual',[['C.4.37','Sociedad'],['I.3.25','Sociedad']]],
-            ['enriquecimiento injustificado',[['C.4.5','Pago indebido'],['C.4.9','Condicción sin causa']]],
-            ['sucesion intestada',[['I.3.1','Herencia intestada'],['N.118','Reforma de la sucesión intestada (capítulos I–III)']]]
+        // Buscar en las rúbricas antiguas, nunca en citas incidentales de artículos.
+        const cargaRubricas=fetch('rubricas.json').then(r=>{if(!r.ok)throw Error();return r.json()}).catch(()=>[]);
+        const equivalenciasRubricas=[
+          ['furtum hurto hurto romano','furt','D.47.2 C.6.2 I.4.1 D.13.1'],
+          ['plagium plagio','plagi','D.48.15 C.9.20'],
+          ['compraventa venta emptio venditio','emption vendition','D.18.1 C.4.38 I.3.23'],
+          ['posesion possessio','possess','D.41.2'],
+          ['propiedad dominio dominium','domini','D.41.1'],
+          ['usucapion usucapio prescripcion adquisitiva','usucap','D.41.3 I.2.6'],
+          ['usufructo usufructus','fruct','D.7.1 I.2.4'],
+          ['matrimonio nuptiae','nupti','I.1.10'],
+          ['arrendamiento locatio conductio','location conduction','D.19.2 C.4.65 I.3.24'],
+          ['mandato mandatum','mandat','D.17.1 C.4.35 I.3.26'],
+          ['deposito depositum','deposit','D.16.3 C.4.34'],
+          ['prestamo mutuo mutuum','mutu','D.12.1'],
+          ['herencia intestada sucesion intestada','intestat','I.3.1 N.118'],
+          ['testamento testamentum','testament',''],
+          ['legado legatum','legat','I.2.20'],
+          ['esclavitud servitus esclavo','serv',''],
+          ['tutela tutor','tutel tutor','I.1.13'],
+          ['fianza fideiussio','fideiuss','D.46.1 I.3.20'],
+          ['dolo dolus','dol','D.4.3 D.44.4'],
+          ['miedo metus','metus','D.4.2 D.44.4'],
+          ['apelacion appellatio','appell','D.49.1 N.115.1'],
+          ['cosa juzgada res iudicata','iudicat','D.42.1 D.44.2'],
+          ['responsabilidad aquiliana lex aquilia','aquili','D.9.2 I.4.3'],
+          ['servidumbre servidumbres','servitut','D.8.1 I.2.3'],
+          ['obligacion obligaciones obligatio','obligat','I.3.13'],
+          ['desheredacion exheredatio','exhered','I.2.13 N.115.3'],
+          ['sucesion intestada','intestat','N.118.1 N.118.2 N.118.3'],
+          ['donacion donatio','donat','I.2.7'],
+          ['novacion novatio','novat','D.46.2'],
+          ['compensacion compensatio','compensat',''],
+          ['pacto pactum','pact','D.2.14'],
+          ['jurisdiccion iurisdictio','iurisdict','D.2.1']
         ];
-        function enlaceFuente(ref){
-            const [tipo,libro]=ref.split('.');
-            const fragmentos={'D.47.2':'47.2.0. De furtis.','I.4.1':'DE OBLIGATIONIBUS QUAE EX DELICTO NASCUNTUR.','C.6.2':'6.2.0. De furtis et de servo corrupto.'};
-            const url=baseGrenoble+(librosComprobados[tipo+'.'+libro]||coleccionesRomanas[tipo]);
-            return url+(fragmentos[ref]?'#:~:text='+encodeURIComponent(fragmentos[ref]):'');
+        function buscarRubricas(query,rows){
+            const q=normalizarTexto(query), tokens=q.split(' ').filter(t=>t.length>2&&!['del','las','los','una','por','que','con','sobre'].includes(t));
+            const prior=new Set(),stems=new Set();
+            for(const [alias,stem,refs] of equivalenciasRubricas){
+                if(alias===q||alias.split(' ').includes(q)|| (q.length>4&&alias.includes(q))){stem.split(' ').forEach(t=>stems.add(t));refs.split(' ').filter(Boolean).forEach(t=>prior.add(t));}
+            }
+            const extras=[['N.115.1','appellatio','Nov115.htm','CAPUT I.'],['N.115.3','exheredatio','Nov115.htm','CAPUT III.'],...['I','II','III'].map((n,i)=>['N.118.'+(i+1),'intestat','Nov118.htm','CAPUT '+n+'.'])];
+            return [...rows,...extras].map(r=>{
+                const [ref,title]=r;const literal=normalizarTexto(title), words=literal.split(' ');
+                const direct=prior.has(ref)||normalizarTexto(ref)===q;
+                const match=tokens.length&&tokens.every(t=>words.some(w=>w===t||(t.length>=5&&w.startsWith(t.slice(0,-1)))));
+                const stemMatch=[...stems].some(t=>words.some(w=>w.startsWith(t)));
+                return {r,score:direct?100:match?50:stemMatch?20:0};
+            }).filter(x=>x.score).sort((a,b)=>b.score-a.score||a.r[0].localeCompare(b.r[0],undefined,{numeric:true})).slice(0,16).map(x=>x.r);
         }
-        function mostrarFuentesRomanas(consulta,lista){
+        async function mostrarFuentesRomanas(consulta,version){
+            const rows=await cargaRubricas;if(version!==versionBusqueda)return;
             const panel=document.getElementById('fuentesRomanas');panel.replaceChildren();
             const h=document.createElement('h3');h.textContent='Fuentes jurídicas romanas';panel.append(h);
-            const query=normalizarTexto(consulta);
-            const orientadas=new Map();
-            for(const [tema,refs] of referenciasTematicas){
-                if([tema,...alternativasConceptuales(tema)].some(t=>coincidenciaExacta(query,t)))for(const [ref,label] of refs)orientadas.set(ref,label);
-            }
-            function linea(ref,label){
+            const refs=buscarRubricas(consulta,rows);
+            for(const [ref,title,file,anchor] of refs){
                 const p=document.createElement('p'),a=document.createElement('a');
-                const visible=ref.replace(/^I\./,'Inst. ').replace(/^N\./,'Nov. ');
-                a.textContent=visible+' · '+label;a.href=enlaceFuente(ref);a.target='_blank';a.rel='noopener noreferrer';p.append(a);
-                const n=document.createElement('small');n.textContent=librosComprobados[ref.split('.').slice(0,2).join('.')]?' · libro o novela en Grenoble':' · índice de la colección en Grenoble';p.append(n);panel.append(p);
+                a.textContent='Consultar '+ref.replace(/^I\./,'Inst. ').replace(/^N\./,'Nov. ');
+                a.href=baseGrenoble+file+(anchor?'#:~:text='+encodeURIComponent(anchor):'');
+                a.target='_blank';a.rel='noopener noreferrer';p.append(a);panel.append(p);
             }
-            for(const [ref,label] of orientadas)linea(ref,label);
-            const citas=new Map();
-            for(const {obra} of lista.slice(0,20)){
-                const t=String(obra.fuentes||'');
-                for(const m of t.matchAll(/(?:^|[^\p{L}])(?:D\.|C\.|CJ\.|Inst\.|Iust\. Inst\.|Nov\.)\s*(\d{1,3})(?:\s*[.,]\s*(\d{1,2}))?(?:\s*[.,]\s*(\d{1,3}))?/giu)){
-                    const pref=m[0].trim().replace(/^[^a-z]+/i,'').toLowerCase();
-                    const tipo=pref.startsWith('d.')?'D':pref.startsWith('c')?'C':pref.startsWith('nov')?'N':'I';
-                    const libro=Number(m[1]),titulo=Number(m[2]);
-                    if(libro<1||libro>{D:50,C:12,I:4,N:168}[tipo]||tipo!=='N'&&(!titulo||titulo>99))continue;
-                    const ref=[tipo,libro,...(m[2]?[titulo]:[]),...(m[3]?[Number(m[3])]:[])].join('.');
-                    if(!orientadas.has(ref)&&!citas.has(ref))citas.set(ref,'Cita en '+(obra.titulo||'una ficha bibliográfica'));
-                }
-            }
-            if(citas.size){const p=document.createElement('p');p.textContent='Citas detectadas en fichas relacionadas (comprobar pertinencia y numeración):';panel.append(p);for(const [ref,label] of [...citas].slice(0,8))linea(ref,label);}
-            if(!orientadas.size&&!citas.size){const p=document.createElement('p');p.textContent='No se ha identificado un pasaje concreto para esta consulta. Consulte los índices de fuentes.';panel.append(p);}
-            const nav=document.createElement('p');
-            for(const [t,label] of Object.entries({D:'Digesto',C:'Código',I:'Instituciones',N:'Novelas'})){const a=document.createElement('a');a.href=baseGrenoble+coleccionesRomanas[t];a.textContent=label;a.target='_blank';a.rel='noopener noreferrer';nav.append(a,document.createTextNode(' · '));}
-            const boe=document.createElement('a');boe.href='https://www.boe.es/biblioteca_juridica/publicacion.php?id=PUB-DR-2022-266';boe.textContent='Repertorio López-Rendo y Azaustre (BOE)';boe.target='_blank';boe.rel='noopener noreferrer';nav.append(boe);panel.append(nav);
+            if(!refs.length){const p=document.createElement('p');p.textContent='No se ha localizado una rúbrica específica.';panel.append(p);}
         }
         function renderResultados() {
             const contenedor = document.getElementById('contenedorResultados');
@@ -621,7 +635,7 @@
                 }
                 const nombres=[obra.nuevo_name,obra.nuevo_nombre,obra.archivo_original].filter(n=>typeof n==='string' && n.trim() && !/^no identificado$/i.test(n.trim()));
                 const nombre=nombres[0] || obra.titulo || '';
-                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=obra.ruta_onedrive ? urlDocumento(obra.ruta_onedrive) : RUTA_FONDO; enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent=obra.ruta_onedrive?'Abrir documento · acceso UMU':'Consultar biblioteca en OneDrive · UMU'; tarjeta.append(enlace); if(!obra.ruta_onedrive){const aviso=document.createElement('small');aviso.style.display='block';aviso.textContent='No se ha identificado un enlace individual para esta referencia.';tarjeta.append(aviso);}
+                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=urlDocumento(obra.ruta_onedrive); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent='Abrir documento · acceso UMU'; tarjeta.append(enlace);
                 contenedor.append(tarjeta);
             }
             const total=Math.ceil(resultados.length/PAGE_SIZE);
