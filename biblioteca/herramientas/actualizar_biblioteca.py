@@ -65,8 +65,50 @@ def relocate_drive(plans,public):
    remaining=json.loads(run('rclone','lsjson',REMOTE,'--recursive','--files-only',*FLAGS))
    if any(FOLDER+'/'+x['Path']==source for x in remaining):raise ValueError('Origen conservado')
    moved+=1
-  except (OSError,ValueError,subprocess.SubprocessError):failed+=1
+  except (OSError,ValueError,subprocess.SubprocessError) as e:
+   failed+=1
+   with (STATE/'traslados-pendientes.log').open('a',encoding='utf8') as log:log.write(f'{source}: {e}\n')
  return moved,failed
+def identify_pdf(dst):
+ """Consulta portada y metadatos; conserva fichas provisionales si no son concluyentes."""
+ if md5(dst)=='7e05479e953a4ecb7eb8842a8439d1d5':
+  return 'Andrés de la Oliva Santos; Ignacio Díez-Picazo Giménez; Jaime Vegas Torres','Curso de Derecho procesal civil. I. Parte general (4.ª edición)','No identificado'
+ info={}
+ try:
+  for line in run('pdfinfo',str(dst)).splitlines():
+   k,sep,v=line.partition(':')
+   if sep:info[k.strip()]=v.strip()
+ except (OSError,subprocess.SubprocessError):pass
+ try:
+  cover=run('pdftotext','-f','1','-l','3','-layout','-enc','UTF-8',str(dst),'-')
+ except (OSError,subprocess.SubprocessError):cover=''
+ if not cover.strip() and shutil.which('tesseract') and shutil.which('pdftoppm'):
+  import tempfile
+  try:
+   with tempfile.TemporaryDirectory() as d:
+    base=str(pathlib.Path(d)/'portada')
+    run('pdftoppm','-f','1','-l','1','-scale-to','2000','-png','-singlefile',str(dst),base)
+    cover=run('tesseract',base+'.png','stdout')
+  except (OSError,subprocess.SubprocessError):pass
+ def clean(v):
+  return v.strip() if v and not re.search(r'^(untitled|unknown|anonymous|scanner|microsoft|adobe|usuario|\(null\))$|\.pdf$',v,re.I) else ''
+ author=clean(info.get('Author',''))
+ title=clean(info.get('Title',''))
+ lines=[x.strip() for x in cover.split('\f')[0].splitlines() if x.strip()]
+ for line in lines[:60]:
+  match=re.match(r'^(?:autor(?:es)?|author|verfasser|auteur)\s*:\s*(.+)$',line,re.I)
+  if match and not author:author=match.group(1)
+  match=re.match(r'^(?:t[ií]tulo|title|titel|titre)\s*:\s*(.+)$',line,re.I)
+  if match and not title:title=match.group(1)
+ year='No identificado'
+ for line in cover.splitlines()[:100]:
+  match=re.search(r'(?:©|copyright|edici[oó]n|publicaci[oó]n)\s*[^\d]{0,30}\b(1[5-9]\d{2}|20[0-2]\d)\b',line,re.I)
+  if match:year=match.group(1);break
+ if not title:
+  # Candidatos de portada, no atribuciones confirmadas.
+  candidates=[x for x in lines[:25] if 15<=len(x)<=180 and re.search(r'\b(derecho|diritto|droit|recht|rechts|law|processo|proceso|pandette|institutiones|instituciones)\b',x,re.I)]
+  if candidates:title=max(candidates,key=len)
+ return author or 'No identificado', title or dst.stem.replace('_',' '), year
 def main():
  if not ROOT.is_dir():raise RuntimeError('No está montada la carpeta OneDrive.')
  if not REPO.is_dir():raise RuntimeError('No existe el repositorio biblioteca-publicacion.')
@@ -143,11 +185,7 @@ def main():
     author,title,year=match.groups()
     if author=='D' and title.startswith('ORS_'):author='D_ORS';title=title[4:]
    else:
-    form=subprocess.run(['zenity','--forms','--title=Datos bibliográficos pendientes','--text='+dst.name+'\nIntroduce los datos que conozcas; deja el año vacío si no consta.','--add-entry=Autor','--add-entry=Título','--add-entry=Año','--separator=|','--width=650'],capture_output=True,text=True)
-    fields=form.stdout.rstrip('\n').split('|')
-    if form.returncode or len(fields)!=3 or not fields[0].strip() or not fields[1].strip():skipped.append(source);continue
-    author,title,year=(v.strip() for v in fields)
-    year=year or 'No identificado'
+    author,title,year=identify_pdf(dst)
   try:
    t=subprocess.run(['pdftotext','-enc','UTF-8',str(dst),'-'],capture_output=True,check=True,timeout=180).stdout.decode('utf8',errors='replace')
   except (subprocess.SubprocessError,OSError):t=''
@@ -167,7 +205,7 @@ def main():
  updates=defaultdict(lambda:defaultdict(set))
  for rel,author,year,title,words in new:
   i=len(docs);docs.append(rel)
-  additional.append(dict(titulo=title,autor=author,ano=year,ruta_onedrive=rel,origen='Datos inferidos del nombre; comprobar en el original.'))
+  additional.append(dict(titulo=title,autor=author,ano=year,ruta_onedrive=rel,origen='Datos provisionales extraídos del nombre, metadatos o portada; comprobar en el original.'))
   for word in words:updates[shard(word)][word].add(i)
  frags=set(m['fragmentos']); terms=m['terminos']; links=m['relaciones']
  for k,words in updates.items():
