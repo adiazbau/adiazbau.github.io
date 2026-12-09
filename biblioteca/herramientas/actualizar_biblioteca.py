@@ -28,6 +28,50 @@ def ask(msg):
  return subprocess.run(['zenity','--question','--title=Biblioteca de Ulpiano','--width=520','--text='+msg]).returncode==0
 def notice(msg,error=False):
  subprocess.run(['zenity','--error' if error else '--info','--title=Biblioteca de Ulpiano','--width=520','--text='+msg])
+def archive_published(rows, public):
+ """Archiva únicamente originales con copia local idéntica y ficha publicada."""
+ archive='gdrive:Incorporaciones procesadas'
+ flags=['--drive-root-folder-id',DRIVE_ID]
+ ready=[]; failed=[]
+ counts=defaultdict(int)
+ for row in rows:counts[row['Path']]+=1
+ for row in rows:
+  name=row['Path']; rel=FOLDER+'/'+name
+  parts=pathlib.PurePosixPath(name).parts
+  if counts[name]!=1 or rel not in public or not parts or any(x.startswith('.') or x=='..' for x in parts) or name.startswith('/') or chr(92) in name:continue
+  dst=ROOT/rel
+  if not dst.is_file() or not dst.resolve().is_relative_to(ROOT.resolve()):continue
+  h=str(next((v for k,v in (row.get('Hashes') or {}).items() if k.lower()=='md5'),'') or '').lower()
+  if not re.fullmatch('[a-f0-9]{32}',h):
+   try:
+    lines=run('rclone','md5sum',REMOTE+'/'+name,'--download',*flags).splitlines()
+    h=lines[0].split()[0].lower() if len(lines)==1 and lines[0].split() else ''
+   except (subprocess.SubprocessError,OSError):continue
+  if not re.fullmatch('[a-f0-9]{32}',h):continue
+  if dst.stat().st_size==row.get('Size') and md5(dst)==h:ready.append((name,h))
+ if not ready:return 0,0
+ # No se archiva si todavía hay commits locales sin publicar.
+ if run('git','rev-parse','HEAD',cwd=REPO).strip()!=run('git','rev-parse','origin/main',cwd=REPO).strip():return 0,len(ready)
+ if not ask(f'{len(ready)} originales verificados ya tienen ficha publicada y copia idéntica en OneDrive. ¿Trasladarlos en Drive a Incorporaciones procesadas? Los enlaces de OneDrive no cambian.'):return 0,len(ready)
+ try:run('rclone','mkdir',archive,*flags)
+ except (subprocess.SubprocessError,OSError):return 0,len(ready)
+ moved=0
+ for name,h in ready:
+  try:
+   # Revalidar el origen justo antes del movimiento.
+   info=json.loads(run('rclone','lsjson',REMOTE+'/'+name,'--stat','--hash',*flags))
+   actual=str(next((v for k,v in (info.get('Hashes') or {}).items() if k.lower()=='md5'),'') or '').lower()
+   if not actual:
+    lines=run('rclone','md5sum',REMOTE+'/'+name,'--download',*flags).splitlines()
+    actual=lines[0].split()[0].lower() if len(lines)==1 and lines[0].split() else ''
+   if actual!=h:failed.append(name);continue
+   run('rclone','moveto',REMOTE+'/'+name,archive+'/'+name,'--ignore-existing','--immutable',*flags)
+   # Si existía un archivo destino, ignore-existing puede dejar el origen intacto.
+   remaining=json.loads(run('rclone','lsjson',REMOTE,'--recursive','--files-only',*flags))
+   if any(x['Path']==name for x in remaining):failed.append(name)
+   else:moved+=1
+  except (subprocess.SubprocessError,OSError,ValueError):failed.append(name)
+ return moved,len(failed)
 def main():
  if not ROOT.is_dir():raise RuntimeError('No está montada la carpeta OneDrive.')
  if not REPO.is_dir():raise RuntimeError('No existe el repositorio biblioteca-publicacion.')
@@ -67,7 +111,9 @@ def main():
   if h and h in hashes:skipped.append(rel);continue
   candidates.append((name,rel,h,row['Size']))
  (STATE/'sin-md5.txt').write_text('\n'.join(pending),encoding='utf8')
- if not candidates:notice(f'No hay PDF nuevos verificables. Duplicados: {len(skipped)}. Sin MD5: {len(pending)}.');return
+ if not candidates:
+  moved,left=archive_published(rows,public)
+  notice(f'No hay PDF nuevos verificables. Duplicados: {len(skipped)}. Sin MD5: {len(pending)}. Archivados en Drive: {moved}. Pendientes de archivar: {left} (si Drive es de solo lectura, se conservan en la bandeja).');return
  if not ask(f'{len(candidates)} PDF nuevos verificables ({len(pending)} sin MD5, aplazados) en la carpeta de incorporaciones. Se copiarán a OneDrive y se preparará el índice público. No se eliminarán ni reemplazarán archivos. ¿Continuar?'):return
  new=[]; seen=set(hashes)
  for name,rel,expected,size in candidates:
@@ -114,7 +160,9 @@ def main():
  run('git','add','--','biblioteca/indice','biblioteca/catalogo-adicional.json',cwd=REPO)
  run('git','commit','-m',f'Biblioteca: {len(new)} nuevas incorporaciones',cwd=REPO)
  run('git','push','origin','main',cwd=REPO)
- notice(f'Publicadas {len(new)} nuevas fichas. Índice: {len(docs)} documentos. GitHub desplegará la web. Incorpora al cuaderno NotebookLM los PDF necesarios.')
+ public.update(rel for rel,_,_,_,_ in new)
+ moved,left=archive_published(rows,public)
+ notice(f'Archivados en Drive: {moved}. Pendientes de archivar: {left}. Publicadas {len(new)} nuevas fichas. Índice: {len(docs)} documentos. GitHub desplegará la web. Incorpora al cuaderno NotebookLM los PDF necesarios.')
 def install():
  if not shutil.which('zenity'):raise RuntimeError('Falta instalar zenity.')
  for cmd in ('git','rclone','pdftotext'):
