@@ -48,20 +48,27 @@ def main():
  for r in public:
   if r.startswith(FOLDER+'/') and (ROOT/r).is_file():hashes[md5(ROOT/r)]=r
  rows=json.loads(run('rclone','lsjson',REMOTE,'--drive-root-folder-id',DRIVE_ID,'--recursive','--files-only','--hash'))
- candidates=[]; skipped=[]; paths=set()
+ candidates=[]; skipped=[]; pending=[]; paths=set()
  for row in rows:
   name=row['Path']; parts=pathlib.PurePosixPath(name).parts
   if not parts or any(x.startswith('.') or x=='..' for x in parts) or name.startswith('/') or '\\' in name or not name.lower().endswith('.pdf'):continue
   if not row.get('Size',0)>0:continue
-  rel=FOLDER+'/'+name; h=row.get('Hashes',{}).get('MD5','').lower()
+  rel=FOLDER+'/'+name; h=str(next((v for k,v in (row.get('Hashes') or {}).items() if k.lower()=='md5'), '') or '').lower()
   if rel in paths:raise RuntimeError('Nombre duplicado en Drive: '+rel)
   paths.add(rel)
   if rel in public:continue
-  if not re.fullmatch('[a-f0-9]{32}',h):raise RuntimeError('No hay huella MD5 verificable: '+rel)
+  if not re.fullmatch('[a-f0-9]{32}',h):
+   try:
+    out=run('rclone','md5sum',REMOTE+'/'+name,'--download','--drive-root-folder-id',DRIVE_ID)
+    lines=out.splitlines()
+    h=lines[0].split()[0].lower() if len(lines)==1 and lines[0].split() else ''
+   except (subprocess.SubprocessError,OSError):h=''
+   if not re.fullmatch('[a-f0-9]{32}',h):pending.append(rel);continue
   if h and h in hashes:skipped.append(rel);continue
   candidates.append((name,rel,h,row['Size']))
- if not candidates:notice('No hay nuevos PDF pendientes. Duplicados detectados: '+str(len(skipped)));return
- if not ask(f'{len(candidates)} PDF nuevos en la carpeta de incorporaciones. Se copiarán a OneDrive y se preparará el índice público. No se eliminarán ni reemplazarán archivos. ¿Continuar?'):return
+ (STATE/'sin-md5.txt').write_text('\n'.join(pending),encoding='utf8')
+ if not candidates:notice(f'No hay PDF nuevos verificables. Duplicados: {len(skipped)}. Sin MD5: {len(pending)}.');return
+ if not ask(f'{len(candidates)} PDF nuevos verificables ({len(pending)} sin MD5, aplazados) en la carpeta de incorporaciones. Se copiarán a OneDrive y se preparará el índice público. No se eliminarán ni reemplazarán archivos. ¿Continuar?'):return
  new=[]; seen=set(hashes)
  for name,rel,expected,size in candidates:
   dst=ROOT/rel
@@ -75,8 +82,12 @@ def main():
   seen.add(h)
   stem=dst.stem
   match=re.fullmatch(r'(.+?)_(1[5-9]\d{2}|20\d{2})_(.+)',stem)
-  if not match:skipped.append(rel);continue
-  author,year,title=match.groups()
+  if match:author,year,title=match.groups()
+  else:
+   match=re.fullmatch(r'([^_]+)_(.+)_(1[5-9]\d{2}|20\d{2})',stem)
+   if not match:skipped.append(rel);continue
+   author,title,year=match.groups()
+   if author=='D' and title.startswith('ORS_'):author='D_ORS';title=title[4:]
   try:
    t=subprocess.run(['pdftotext','-enc','UTF-8',str(dst),'-'],capture_output=True,check=True,timeout=180).stdout.decode('utf8',errors='replace')
   except (subprocess.SubprocessError,OSError):t=''
@@ -123,5 +134,7 @@ if __name__=='__main__':
   try:
    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
    main()
+  except BlockingIOError:
+   notice('Ya hay una actualización en curso. Espera a que termine y no pulses de nuevo el icono.');sys.exit(0)
   except Exception as e:
    notice('No se ha completado la actualización: '+str(e),True);sys.exit(1)
