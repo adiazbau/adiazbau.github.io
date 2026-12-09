@@ -139,9 +139,15 @@ def main():
   if match:author,year,title=match.groups()
   else:
    match=re.fullmatch(r'([^_]+)_(.+)_(1[5-9]\d{2}|20\d{2})',stem)
-   if not match:skipped.append(source);continue
-   author,title,year=match.groups()
-   if author=='D' and title.startswith('ORS_'):author='D_ORS';title=title[4:]
+   if match:
+    author,title,year=match.groups()
+    if author=='D' and title.startswith('ORS_'):author='D_ORS';title=title[4:]
+   else:
+    form=subprocess.run(['zenity','--forms','--title=Datos bibliográficos pendientes','--text='+dst.name+'\nIntroduce los datos que conozcas; deja el año vacío si no consta.','--add-entry=Autor','--add-entry=Título','--add-entry=Año','--separator=|','--width=650'],capture_output=True,text=True)
+    fields=form.stdout.rstrip('\n').split('|')
+    if form.returncode or len(fields)!=3 or not fields[0].strip() or not fields[1].strip():skipped.append(source);continue
+    author,title,year=(v.strip() for v in fields)
+    year=year or 'No identificado'
   try:
    t=subprocess.run(['pdftotext','-enc','UTF-8',str(dst),'-'],capture_output=True,check=True,timeout=180).stdout.decode('utf8',errors='replace')
   except (subprocess.SubprocessError,OSError):t=''
