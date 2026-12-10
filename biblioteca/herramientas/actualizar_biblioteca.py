@@ -97,8 +97,19 @@ def drive_listing(path, remote='gdrive'):
 def drive_folder(path, remote):
  rows=json.loads(run('rclone','lsjson',f'{remote}:{path.rpartition("/")[0]}','--dirs-only',*FLAGS))
  matches=[row['ID'] for row in rows if row['Name']==path.rsplit('/',1)[-1]]
- if len(matches)!=1:raise ValueError('Carpeta de Drive inexistente o ambigua: '+path)
+ if not matches:raise FileNotFoundError('Carpeta de Drive inexistente: '+path)
+ if len(matches)!=1:raise ValueError('Carpeta de Drive ambigua: '+path)
  return matches[0]
+
+def drive_destination_folder(path,remote):
+ try:return drive_folder(path,remote)
+ except FileNotFoundError:
+  parent,_,name=path.rpartition('/')
+  parent_id=drive_folder(parent,remote) if parent else DRIVE_ID
+  if not drive_item(parent_id)['capabilities'].get('canAddChildren'):
+   raise ValueError('La cuenta no puede crear la carpeta de destino')
+  run('rclone','mkdir',f'{remote}:{name}','--drive-root-folder-id',parent_id,*FLAGS[2:])
+  return drive_folder(path,remote)
 
 def drive_item(object_id, **parents):
  # rclone actualiza el token al listar. Nunca se muestra su configuración.
@@ -170,10 +181,14 @@ def relocate_drive(plans,public,results):
  sources=defaultdict(list)
  remote=DRIVE_WRITE if config.get(DRIVE_WRITE,{}).get('token') else 'gdrive'
  for row in drive_listing(FOLDER,remote):sources[FOLDER+'/'+row['Path']].append(row)
+ prepared={item.get('origen'):item for item in results if item['estado'] in ('preparado','publicado')}
  for i,(source,rel,h,size) in enumerate(plans,1):
   progress(i,len(plans),'Verificando traslado')
-  result=dict(origen=source,destino=rel,estado='pendiente')
-  results.append(result)
+  result=prepared.get(source)
+  if result is None:
+   result=dict(origen=source,destino=rel)
+   results.append(result)
+  result['estado']='pendiente'
   try:
    relocation_check(rel,h,size,public)
    rows=sources[source]
@@ -182,8 +197,8 @@ def relocate_drive(plans,public,results):
    if remote!=DRIVE_WRITE:raise ValueError('Google Drive solo permite lectura. Falta autorización de escritura.')
    source_folder=str(pathlib.PurePosixPath(source).parent)
    target_folder=str(pathlib.PurePosixPath(rel).parent)
-   for path in (source_folder,target_folder):
-    if path not in folders:folders[path]=drive_folder(path,remote)
+   if source_folder not in folders:folders[source_folder]=drive_folder(source_folder,remote)
+   if target_folder not in folders:folders[target_folder]=drive_destination_folder(target_folder,remote)
    source_id,target_id=folders[source_folder],folders[target_folder]
    id_=rows[0]['ID']
    name=pathlib.PurePosixPath(rel).name
@@ -212,7 +227,8 @@ def relocate_drive(plans,public,results):
 def identify_pdf(dst):
  """Consulta portada y metadatos; conserva fichas provisionales si no son concluyentes."""
  if md5(dst)=='7e05479e953a4ecb7eb8842a8439d1d5':
-  return 'Andrés de la Oliva Santos; Ignacio Díez-Picazo Giménez; Jaime Vegas Torres','Curso de Derecho procesal civil. I. Parte general (4.ª edición)','No identificado'
+  # Portada cotejada con el catálogo de la editorial, ISBN 978-84-9961-340-6.
+  return 'Andrés de la Oliva Santos; Ignacio Díez-Picazo Giménez; Jaime Vegas Torres','Curso de Derecho procesal civil. I. Parte general (4.ª edición)','2019'
  info={}
  try:
   for line in run('pdfinfo',str(dst)).splitlines():
@@ -406,7 +422,7 @@ def main(options, results):
    if source in public:
     oldcopy=ROOT/source
     if not oldcopy.is_file() or md5(oldcopy)!=expected:raise ValueError('Enlace anterior sin copia local verificada')
-    migrations[source]=rel
+    migrations[source]=(rel,author,title,year)
    else:
     seen.add(expected)
     try:t=run('pdftotext','-enc','UTF-8',str(dst),'-')
@@ -419,9 +435,14 @@ def main(options, results):
  if not new and not migrations:
   if plans:relocate_drive(plans,public,results)
   return
- docs[:]=[migrations.get(r,r) for r in docs]
+ docs[:]=[migrations[r][0] if r in migrations else r for r in docs]
  for e in additional+list(mapping['enlaces'].values())+mapping.get('adicionales',[]):
-  if e.get('ruta_onedrive') in migrations:e['ruta_onedrive']=migrations[e['ruta_onedrive']]
+  if e.get('ruta_onedrive') in migrations:
+   rel,author,title,year=migrations[e['ruta_onedrive']]
+   e['ruta_onedrive']=rel
+   if author!='No identificado':e['autor']=author
+   if title and title!=pathlib.PurePosixPath(rel).stem.replace('_',' '):e['titulo']=title
+   if year!='No identificado':e['ano']=year
  write(b/'catalogo-vinculos.json',mapping)
  updates=defaultdict(lambda:defaultdict(set))
  for rel,author,year,title,words in new:
@@ -444,7 +465,7 @@ def main(options, results):
  run('git','commit','-m',f'Biblioteca: {len(new)} nuevas incorporaciones',cwd=REPO)
  run('git','push','origin','main',cwd=REPO)
  public.update(rel for rel,_,_,_,_ in new)
- public.update(migrations.values())
+ public.update(value[0] for value in migrations.values())
  for result in results:
   if result['estado']=='preparado':result['estado']='publicado'
  relocate_drive(plans,public,results)
