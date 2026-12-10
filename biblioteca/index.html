@@ -123,7 +123,7 @@
         </div>
 
         <p id="estadoCatalogo" role="status" style="font-size:.9rem;color:#555">Cargando catálogo bibliográfico…</p>
-        <p style="font-size:.9rem"><a id="buscarFondo" href="#" target="_blank" rel="noopener noreferrer">Buscar en toda la Biblioteca Jurídica de OneDrive (acceso UMU)</a></p>
+        <p style="font-size:.9rem"><a id="buscarFondo" href="#" target="_blank" rel="noopener noreferrer">Buscar en toda la Biblioteca Jurídica de OneDrive (acceso UMU)</a> · <a href="https://alba.um.es/" target="_blank" rel="noopener noreferrer">Catálogo ALBA · Biblioteca UMU</a></p>
         <div class="filtros-pildora">
             <input type="radio" id="f-ambos" name="modoBusca" value="ambos">
             <label for="f-ambos">Catálogo + UlpianoIA</label>
@@ -203,6 +203,7 @@
             <div class="recurso-card">
                 <h4>📖 Biblioteca y Docencia</h4>
                 <p>Catálogo oficial y plataformas de apoyo universitario.</p>
+                <a href="https://alba.um.es/" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">Consultar catálogo ALBA</a>
                 <a href="https://bib-antonioreverte.um.es/" target="_blank" class="btn-recurso btn-outline">Bib. Antonio Reverte</a>
                 <a href="https://derechoromano.netlify.app/" target="_blank" class="btn-recurso btn-outline">Guía Interactiva</a>
             </div>
@@ -280,7 +281,7 @@
                 });
                 catalogo = [...obras.values()];
                 cargado = true;
-                document.getElementById('estadoCatalogo').textContent = catalogo.length.toLocaleString('es-ES') + ' fichas bibliográficas · búsqueda adicional en OneDrive · no es texto completo';
+                document.getElementById('estadoCatalogo').textContent = catalogo.length.toLocaleString('es-ES') + ' fichas bibliográficas · búsqueda adicional en OneDrive';
             }).catch(() => {
                 errorCatalogo = true;
                 document.getElementById('estadoCatalogo').textContent = 'No se pudo cargar el catálogo. Puede consultar OneDrive.';
@@ -394,6 +395,7 @@
             if(m.version!==1||(m.revision_privada!==false && !['localhost','127.0.0.1','[::1]'].includes(location.hostname))||!Array.isArray(m.fragmentos))throw Error('Índice no publicado');
             const docs=await jsonIndice('documentos.json');
             if(!Array.isArray(docs)||docs.length!==m.documentos)throw Error('Índice incoherente');
+            document.getElementById('estadoCatalogo').textContent = catalogo.length.toLocaleString('es-ES')+' fichas bibliográficas · índice de términos disponible';
             return {docs,fragmentos:new Set(m.fragmentos)};
         }).catch(()=>null);
         function fragmentoTermino(t) {
@@ -430,8 +432,14 @@
             estadoIndice='disponible';
             return [...encontrados.values()];
         }
-        function esFichaDigesto(o){
-            return /domini nostri sacratissimi principis iustiniani|digestorum seu pandectarum/.test(normalizarTexto(o.titulo));
+        // Las ediciones de fuentes primarias se consultan en el panel de rúbricas,
+        // no se mezclan con la doctrina por una coincidencia textual incidental.
+        function esFuentePrimaria(o){
+            const t=normalizarTexto(o.titulo);
+            const archivo=normalizarTexto((o.ruta_onedrive||'').split('/').pop());
+            return /^(?:domini nostri sacratissimi principis iustiniani|digestorum seu pandectarum|digesta iustiniani|codex iustinianus|institutiones iustiniani|iustiniani institutiones|novellae iustiniani)(?: |$)/.test(t)
+                || /^(?:digesto|codigo de justiniano|instituciones de justiniano|novelas de justiniano|corpus iuris civilis|corpus juris civilis)(?: (?:completo|libro|liber|tomo|volumen|vol|parte|pdf|[0-9]+|[ivxlcdm]+))*$/.test(t)
+                || /^(?:digesta|digesto|codex|cj|institutiones|novellae) (?:liber |libro |tomo )?[0-9]+ pdf$/.test(archivo);
         }
         function esArchivoAuxiliar(ruta){
             return /^(LIBROS_CORRUPTOS|REPOSITORIO_FINAL_80MB|REPOSITORIO_LIMPIO_DEFINITIVO|biblioulpiano)\//i.test(ruta||'');
@@ -544,7 +552,7 @@
             resultados=deduplicarResultados(resultados.filter(r=>r.obra.ruta_onedrive&&!esArchivoAuxiliar(r.obra.ruta_onedrive)).map(r=>{
                 if(/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)))r.obra={...r.obra,...fichaDesdeRuta(r.obra.ruta_onedrive)};
                 return r;
-            })).filter(r=>r.obra.ruta_onedrive&&!/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)));
+            })).filter(r=>r.obra.ruta_onedrive&&!esFuentePrimaria(r.obra)&&!/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)));
             await mostrarFuentesRomanas(textoBusqueda,version);
             if(version!==versionBusqueda)return;
             pagina=0;
@@ -566,6 +574,8 @@
           ['mandato mandatum','mandat','D.17.1 C.4.35 I.3.26'],
           ['deposito depositum','deposit','D.16.3 C.4.34'],
           ['prestamo mutuo mutuum','mutu','D.12.1'],
+          ['fenus foenus faenus usura usurae intereses prestamo con intereses','usur','D.22.1 C.4.32 D.12.1'],
+          ['fenus nauticum foenus nauticum prestamo maritimo','fenor faenor','D.22.2 C.4.33'],
           ['herencia intestada sucesion intestada','intestat','I.3.1 N.118'],
           ['testamento testamentum','testament',''],
           ['legado legatum','legat','I.2.20'],
