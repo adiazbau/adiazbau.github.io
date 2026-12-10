@@ -28,3 +28,14 @@ La identificación se hizo a partir de las portadas y primeras páginas. Se empl
 El remoto habitual de rclone conserva su acceso de solo lectura. El remoto separado de escritura se probó en producción y se utilizó para crear la carpeta de proceso romano en Drive y mover los originales. El actualizador muestra el progreso y genera un informe local. Antes de retirar de la bandeja un PDF, comprueba el destino publicado, la copia sincronizada de OneDrive y la ausencia de otro archivo con el mismo nombre.
 
 El primer despliegue del índice en GitHub Pages falló por una respuesta temporal 503 de la API de GitHub durante la compilación. La publicación de este informe activa un nuevo despliegue con el mismo índice verificado.
+
+## Incidencia del cliente de OneDrive
+
+Diagnóstico del 10 de diciembre de 2026 tras un aviso de posible corrupción de la base local.
+
+- Al iniciar el diagnóstico había un solo proceso activo, el monitor de OneDrive. Los ciclos anteriores habían terminado correctamente y el registro del servicio no recogía errores de corrupción. Un bloqueo durante las consultas simultáneas de verificación es una causa posible del aviso.
+- El disco de la biblioteca tenía 231 GiB libres y el de la base de datos, 667 GiB libres. La comprobación completa de SQLite devolvió un resultado correcto para 106.392 registros y no detectó relaciones inválidas.
+- Se detuvo el monitor de forma ordenada para respaldar la configuración y la base de datos. Se cotejaron las huellas de cinco archivos del respaldo, guardado en un directorio privado de la cuenta local. Las credenciales y la configuración activa se conservaron.
+- La comparación de solo lectura de toda la unidad superó los cuatro minutos y se interrumpió. Tras reanudar el monitor, el cliente consultó Microsoft, comprobó la base, revisó el sistema de archivos local y completó un ciclo sin errores de subida, descarga ni papelera. No encontró cambios remotos que aplicar.
+- La comparación de la Biblioteca Jurídica desde un perfil temporal terminó con estado `IN SYNC` y sin diferencias pendientes en ninguna dirección. El monitor completó un segundo ciclo sin errores.
+- Tras el reinicio se confirmaron de nuevo los 34 destinos de la biblioteca mediante tamaño y huella. No se ejecutó una resincronización completa ni se reemplazó la base. No se eliminó ni se sobrescribió ningún documento en la intervención.
