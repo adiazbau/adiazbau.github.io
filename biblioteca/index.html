@@ -386,6 +386,56 @@
                 return total+(texto.includes(frase)?peso*3:0)+terminos.reduce((n,t)=>n+(texto.includes(t)?peso:0),0);
             },0);
         }
+        const palabrasOmitidas = new Set(['el','la','los','las','de','del','en','y','e','o','u','un','una','unos','unas','sobre','por','para','con','a','al']);
+        function terminosDeTema(texto) {
+            return normalizarTexto(texto).split(' ').filter(t=>t&&!palabrasOmitidas.has(t)).map(t=>{
+                // Equivalencias de forma, no expansión a temas vecinos.
+                if (/^(?:roma|roman[oa]s?)$/.test(t)) return 'roma';
+                if (/^maritim[oa]s?$/.test(t)) return 'maritimo';
+                return t.length>=5&&/[ao]s$/.test(t)?t.slice(0,-1):t;
+            });
+        }
+        // El índice de términos no contiene páginas ni posiciones. Para varias voces,
+        // solo se admite la proximidad comprobable en un campo bibliográfico.
+        function cercaniaEnFicha(valor, consulta, separar) {
+            if (!valor) return 0;
+            const requeridas=new Set(consulta), n=requeridas.size;
+            const limite=consulta.length+Math.min(3,consulta.length-1);
+            let mejor=0;
+            const tramos=separar?String(valor).split(/(?:[.!?;]\s+|\n+)/):[String(valor)];
+            for(const tramo of tramos){
+                const palabras=terminosDeTema(tramo);
+                if(coincidenciaExacta(palabras.join(' '),consulta.join(' '))) return 30;
+                for(let i=0;i<palabras.length;i++){
+                    if(!requeridas.has(palabras[i])) continue;
+                    const vistas=new Set();
+                    for(let j=i;j<Math.min(palabras.length,i+limite);j++){
+                        if(requeridas.has(palabras[j])) vistas.add(palabras[j]);
+                        if(vistas.size===n){mejor=Math.max(mejor,20-(j-i+1-n));break;}
+                    }
+                }
+            }
+            return mejor;
+        }
+        function relevanciaBibliografica(obra, consulta) {
+            const campos=[[obra.titulo,300,false],[obra.tematica,220,true],[obra.tematica_breve,220,true],
+                [obra.resumen,150,true],[obra.resumen_breve,150,true]];
+            if(consulta.some(t=>/^\d+$/.test(t))) campos.push([obra.fuentes,145,false],[obra.doi,145,false],[obra.isbn,145,false]);
+            let mejor=0;
+            for(const [valor,peso,separar] of campos){
+                const cercania=cercaniaEnFicha(valor,consulta,separar);
+                if(cercania) mejor=Math.max(mejor,peso+cercania);
+            }
+            if(mejor) return mejor;
+
+            // Una ficha también puede localizarse combinando apellido y título o año.
+            // No se combinan materias y resúmenes para simular una coincidencia temática.
+            const titulo=new Set(terminosDeTema(obra.titulo)), autor=new Set(terminosDeTema(obra.autor)), ano=new Set(terminosDeTema(obra.ano));
+            const hayAutor=autorIdentificado(obra)&&consulta.some(t=>autor.has(t)&&!titulo.has(t));
+            const hayTituloOAno=consulta.some(t=>titulo.has(t)||(/^\d{4}$/.test(t)&&ano.has(t)));
+            const identidad=consulta.every(t=>titulo.has(t)||autor.has(t)||(/^\d{4}$/.test(t)&&ano.has(t)));
+            return hayAutor&&hayTituloOAno&&identidad?260:0;
+        }
         const baseIndice='indice/';
         let estadoIndice='no disponible';
         const cacheFragmentos=new Map();
@@ -507,6 +557,7 @@
         }
         let versionBusqueda = 0;
         let busquedaAutor=false;
+        let busquedaContextual=false;
         function autorCoincide(obra, frase) {
             const autor=normalizarTexto(obra.autor);
             return !!frase && coincidenciaExacta(autor,frase);
@@ -528,13 +579,22 @@
                 return;
             }
             const palabras = normalizarTexto(textoBusqueda).split(' ').filter(Boolean);
-            const omitidas = new Set(['el','la','los','las','de','del','en','y','o','un','una','unos','unas','sobre','por','para','con','a','al']);
-            const relevantes = palabras.filter(t => !omitidas.has(t));
+            const relevantes = palabras.filter(t => !palabrasOmitidas.has(t));
             const terminos = relevantes.length ? [...new Set(relevantes)] : palabras;
             const frase = palabras.join(' ');
             busquedaAutor=soloAutor || (palabras.length>=2 && catalogo.some(o=>autorCoincide(o,frase)));
             const alternativas=busquedaAutor?[]:alternativasConceptuales(frase);
+            const consultaTema=terminosDeTema(textoBusqueda);
+            busquedaContextual=!busquedaAutor && new Set(consultaTema).size>1;
+            const variantesTema=alternativas.map(t=>[t,terminosDeTema(t)]);
             resultados = terminos.length ? catalogo.flatMap(o=>{
+                if(busquedaContextual){
+                    const score=relevanciaBibliografica(o,consultaTema);
+                    if(score) return [{obra:o,score,equivalente:''}];
+                    const equiv=variantesTema.map(([t,ts])=>[t,relevanciaBibliografica(o,ts)])
+                        .sort((a,b)=>b[1]-a[1])[0];
+                    return equiv&&equiv[1]?[{obra:o,score:equiv[1]-40,equivalente:equiv[0]}]:[];
+                }
                 const fichaVisible=normalizarTexto([o.titulo,o.autor,o.ano,o.tematica,o.resumen,o.fuentes,o.tematica_breve,o.resumen_breve,o.editorial,o.revista,o.isbn,o.doi].filter(Boolean).join(' '));
                 const literal=busquedaAutor?autorCoincide(o,frase):terminos.every(t=>coincidenciaExacta(fichaVisible,t));
                 const equivalente=alternativas.find(t=>coincidenciaExacta(fichaVisible,t));
@@ -542,7 +602,7 @@
                 return [{obra:o,score:literal?100+puntuarConcepto(o,frase,terminos):puntuarConcepto(o,equivalente,equivalente.split(' ')),equivalente:literal?'':equivalente}];
             }).sort((a,b)=>b.score-a.score || String(a.obra.titulo||'').localeCompare(String(b.obra.titulo||''),'es')) : [];
             try {
-                const hits=busquedaAutor?[]:await buscarIndice([textoBusqueda,...alternativas]);
+                const hits=busquedaAutor||busquedaContextual?[]:await buscarIndice([textoBusqueda,...alternativas]);
                 if(version!==versionBusqueda)return;
                 const porRuta=new Map(catalogo.filter(o=>o.ruta_onedrive).map(o=>[o.ruta_onedrive,o]));
                 const indice=await cargaIndice;
@@ -553,14 +613,15 @@
                     const candidatas=[...new Set(nombresObra(o).map(n=>rutasPorNombre.get(n)).filter(Boolean))];
                     if(candidatas.length===1){if(!porRuta.has(candidatas[0]))porRuta.set(candidatas[0],o);for(const r of resultados)if(r.obra===o)r.obra={...o,ruta_onedrive:candidatas[0]};}
                 }
-                if(busquedaAutor){
+                if(busquedaAutor||busquedaContextual){
                     for(const ruta of (indice?.docs||[])){
                         const ficha=porRuta.get(ruta);
-                        if(ficha&&autorIdentificado(ficha))continue;
+                        if(ficha&&(busquedaContextual||autorIdentificado(ficha)))continue;
                         const inferida=fichaDesdeRuta(ruta);
-                        if(autorCoincide(inferida,frase)){
+                        const score=busquedaAutor?(autorCoincide(inferida,frase)?90:0):relevanciaBibliografica(inferida,consultaTema);
+                        if(score){
                             const obra={...ficha,...inferida};
-                            resultados.push({obra,score:90,texto:false,equivalente:''});
+                            resultados.push({obra,score:busquedaAutor?score:score-65,texto:false,equivalente:''});
                         }
                     }
                 }
@@ -655,7 +716,7 @@
             const contador = document.getElementById('contadorResultados');
             const nav = document.getElementById('paginacion');
             contenedor.replaceChildren(); nav.replaceChildren();
-            contador.textContent = resultados.length.toLocaleString('es-ES') + ' resultados · '+(busquedaAutor?'autoría (no menciones en el texto)':estadoIndice==='disponible'?'catálogo e índice de términos':'catálogo bibliográfico (índice de términos no disponible)');
+            contador.textContent = resultados.length.toLocaleString('es-ES') + ' resultados · '+(busquedaAutor?'autoría (no menciones en el texto)':busquedaContextual?'coincidencias bibliográficas en contexto':estadoIndice==='disponible'?'catálogo e índice de términos':'catálogo bibliográfico (índice de términos no disponible)');
             if (!resultados.length) {
                 const p=document.createElement('p'); p.textContent='Sin coincidencias en el catálogo local. Pruebe otras palabras o consulte ALBA.'; contenedor.append(p); return;
             }
