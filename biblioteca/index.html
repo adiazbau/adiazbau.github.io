@@ -257,6 +257,22 @@
 
         const RUTA_DOCUMENTOS = new URL(RUTA_FONDO).origin + new URL(RUTA_FONDO).searchParams.get('id').split('/').map(encodeURIComponent).join('/');
         function urlDocumento(ruta) { return RUTA_DOCUMENTOS + '/' + ruta.split('/').map(encodeURIComponent).join('/') + '?web=1'; }
+        // PDF con acceso público individual comprobado; no se enlazan carpetas.
+        const publicaciones = new Map([
+            ['DIAZ_BAUTISTA_1996_COMERCIO_MARITIMO_ROMANO.pdf', {
+                titulo: 'Aspectos jurídicos del comercio marítimo en la época romana',
+                autor: 'Antonio Díaz Bautista',
+                url_pdf_publico: 'https://drive.google.com/file/d/1rZfyU6-6ptgLaMC97O2HaPb4g6ogRN4c/view',
+                nota_documental: 'Conferencia pronunciada en Cartagena el 23 de septiembre de 1996 (Universidad del Mar). La copia conserva caracteres dañados.'
+            }]
+        ]);
+        function urlPdfPublico(obra) {
+            const url = obra.url_pdf_publico;
+            return typeof url === 'string' && /^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view$/.test(url) ? url : '';
+        }
+        function tieneDocumento(obra) {
+            return !!urlPdfPublico(obra) || (!!obra.ruta_onedrive && !esArchivoAuxiliar(obra.ruta_onedrive));
+        }
         let catalogo = [];
         let errorCatalogo = false;
         let cargado = false;
@@ -274,7 +290,7 @@
             fetch('catalogo-vinculos.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Vínculos no disponibles');return r.json();}).catch(()=>({enlaces:{}})),
             fetch('catalogo-adicional.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Ampliación no disponible');return r.json();}).catch(()=>[])
         ]).then(([data,mapa,adicionales]) => {
-                data = data.map((o,i)=>({...o,...mapa.enlaces[String(i)],identidad_documental:identidadCatalogo[i]})).concat(adicionales);
+                data = data.map((o,i)=>({...o,...mapa.enlaces[String(i)],...publicaciones.get(o.archivo_original),identidad_documental:identidadCatalogo[i]})).concat(adicionales);
                 if (!Array.isArray(data)) throw new Error('Formato de catálogo inválido');
                 const obras = new Map();
                 data.forEach(obra => {
@@ -565,10 +581,10 @@
                 resultados.sort((a,b)=>b.score-a.score);
             } catch(e){estadoIndice='no disponible';}
             if(version!==versionBusqueda)return;
-            resultados=deduplicarResultados(resultados.filter(r=>r.obra.ruta_onedrive&&!esArchivoAuxiliar(r.obra.ruta_onedrive)).map(r=>{
+            resultados=deduplicarResultados(resultados.filter(r=>tieneDocumento(r.obra)).map(r=>{
                 if(/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)))r.obra={...r.obra,...fichaDesdeRuta(r.obra.ruta_onedrive)};
                 return r;
-            })).filter(r=>r.obra.ruta_onedrive&&!esFuentePrimaria(r.obra)&&!/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)));
+            })).filter(r=>tieneDocumento(r.obra)&&!esFuentePrimaria(r.obra)&&!/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)));
             await mostrarFuentesRomanas(textoBusqueda,version);
             if(version!==versionBusqueda)return;
             pagina=0;
@@ -661,7 +677,11 @@
                 }
                 const nombres=[obra.nuevo_name,obra.nuevo_nombre,obra.archivo_original].filter(n=>typeof n==='string' && n.trim() && !/^no identificado$/i.test(n.trim()));
                 const nombre=nombres[0] || obra.titulo || '';
-                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=urlDocumento(obra.ruta_onedrive); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent='Abrir documento · acceso UMU'; tarjeta.append(enlace);
+                if (obra.nota_documental) {
+                    const nota=document.createElement('p'); nota.textContent=obra.nota_documental; tarjeta.append(nota);
+                }
+                const pdfPublico=urlPdfPublico(obra);
+                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=pdfPublico||urlDocumento(obra.ruta_onedrive); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent=pdfPublico?'Leer PDF':'Abrir documento · acceso UMU'; tarjeta.append(enlace);
                 contenedor.append(tarjeta);
             }
             const total=Math.ceil(resultados.length/PAGE_SIZE);
