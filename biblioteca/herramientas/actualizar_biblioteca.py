@@ -309,7 +309,7 @@ def identify_pdf(dst):
  return (author or named_author.replace('_',' ') or 'No identificado',
          title or named_title.replace('_',' ') or dst.stem.replace('_',' '),
          named_year if year=='No identificado' else year)
-def main(options, results):
+def main(options, results, notebook_text=None):
  if not ROOT.is_dir():raise RuntimeError('No está montada la carpeta OneDrive.')
  if not REPO.is_dir():raise RuntimeError('No existe el repositorio biblioteca-publicacion.')
  if options.traslados_publicados:
@@ -425,8 +425,11 @@ def main(options, results):
     migrations[source]=(rel,author,title,year)
    else:
     seen.add(expected)
-    try:t=run('pdftotext','-enc','UTF-8',str(dst),'-')
-    except (OSError,RuntimeError,subprocess.SubprocessError):t=''
+    from notebooklm import current_text
+    stat=dst.stat()
+    status,t=current_text(dst)
+    if notebook_text is not None:
+     notebook_text[rel]=(stat.st_size,stat.st_mtime_ns,status,t)
     new.append((rel,author,year,title,tokens(t)))
    plans.append((source,rel,expected,size))
    result['estado']='preparado'
@@ -503,7 +506,14 @@ if __name__=='__main__':
   try:
    with tempfile.TemporaryDirectory() as d:
     ONEDRIVE_DB=snapshot_onedrive(pathlib.Path(d))
-    main(options,results)
+    notebook_text={}
+    main(options,results,notebook_text)
+    if not (options.diagnostico or options.traslados_publicados):
+     from notebooklm import prepare
+     progress(0,1,'Preparando fuentes privadas de NotebookLM')
+     notebook=prepare(ROOT,STATE/'texto.sqlite',STATE/'notebooklm',sync=True,
+                      extracted=notebook_text)
+     print(f"NotebookLM: {len(notebook['volumenes'])} volúmenes preparados.",flush=True)
   except Exception as exc:
    results.append(dict(estado='error',detalle=str(exc)))
    report(results,'interrumpido')
