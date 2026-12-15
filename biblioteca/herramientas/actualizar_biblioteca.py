@@ -80,7 +80,7 @@ def destination(name, author, title):
   (r'procesos colectivos|curso de derecho procesal civil', 'Libros/Procesal'),
   (r'codigo civil|derecho (?:procesal )?civil espanol|derecho procesal civil|manresa|fallimento|faillite', 'Civil'),
   (r'contrebia|pluris ?petitio|congruencia|litis contestatio|formulae praeiudiciales', 'Derecho Romano/congruencia'),
-  (r'predictability of judicial decisions|civilprozess|processo civile|proceso (?:civil )?romano|ius offerendae|iuris periti|condictio|condemnatio|cessio bonorum|actio des romischen|exceptionibus|exception en droit romain|azione popolare', 'Derecho Romano/proceso romano'),
+  (r'predictability of judicial decisions|civilprozess|processo civile|\b(?:processo formulare|roman civil procedure)\b|proceso (?:civil )?romano|ius offerendae|iuris periti|condictio|condemnatio|cessio bonorum|actio des romischen|exceptionibus|exception en droit romain|azione popolare', 'Derecho Romano/proceso romano'),
   (r'collectio librorum|institutionen des gajus|mommsen|lenel|rudorff|karlowa|marquardt|dernburg', 'Derecho Romano/Biblioteca clásica de Derecho Romano'),
   (r'digesto|digesta|codex|corpus iuris', 'Derecho Romano/Fuentes'),
   (r'manual|instituciones de derecho romano', 'Derecho Romano/Manuales'),
