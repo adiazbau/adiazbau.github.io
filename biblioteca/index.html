@@ -682,10 +682,10 @@
                 resultados.sort((a,b)=>b.score-a.score);
             } catch(e){estadoIndice='no disponible';}
             if(version!==versionBusqueda)return;
-            const unificados=await deduplicarResultados(resultados.filter(r=>fichaAccesible(r.obra)&&!esArchivoAuxiliar(r.obra.ruta_onedrive)).map(r=>{
+            const unificados=(await deduplicarResultados(resultados.filter(r=>fichaAccesible(r.obra)&&!esArchivoAuxiliar(r.obra.ruta_onedrive)).map(r=>{
                 if(/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)))r.obra={...r.obra,...fichaDesdeRuta(r.obra.ruta_onedrive)};
                 return r;
-            })).filter(r=>fichaAccesible(r.obra)&&!esFuentePrimaria(r.obra)&&!/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)));
+            }))).filter(r=>fichaAccesible(r.obra)&&!esFuentePrimaria(r.obra)&&!/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)));
             if(version!==versionBusqueda)return;
             resultados=unificados;
             await mostrarFuentesRomanas(textoBusqueda,version);
