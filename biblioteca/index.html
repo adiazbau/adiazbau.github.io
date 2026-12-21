@@ -304,11 +304,15 @@
         }
         // Agrupaciones de fichas existentes, contrastadas por contenido binario; sin rutas ni huellas.
         const identidadCatalogo = {"1646":1606,"1647":1606,"1667":1624,"1784":1624,"1669":1625,"1785":1625,"1670":1626,"1829":1626,"1671":1627,"1679":1627,"1693":1627,"1699":1627,"1795":1627,"1826":1627,"1831":1627,"1839":1627,"1672":1628,"1673":1628,"1717":1628,"1719":1628,"1791":1628,"1866":1628,"1868":1628,"1875":1628,"1674":1629,"1801":1629,"1675":1630,"1803":1630,"1678":1631,"1696":1631,"1788":1631,"1836":1631,"1680":1632,"1808":1632,"1681":1633,"1851":1633,"1682":1634,"1815":1634,"1683":1635,"1816":1635,"1684":1636,"1817":1636,"1685":1637,"1700":1637,"1804":1637,"1819":1637,"1686":1638,"1823":1638,"1687":1639,"1856":1639,"1688":1640,"1848":1640,"1690":1641,"1828":1641,"1692":1643,"1830":1643,"1694":1644,"1695":1644,"1810":1644,"1834":1644,"1698":1646,"1701":1646,"1796":1646,"1838":1646,"1704":1648,"1844":1648,"1705":1649,"1852":1649,"1706":1650,"1878":1650,"1707":1651,"1861":1651,"1708":1652,"1786":1652,"1709":1653,"1824":1653,"1710":1654,"1812":1654,"1715":1656,"1874":1656,"1716":1657,"1873":1657,"1718":1658,"1798":1658,"1722":1659,"1859":1659,"2330":1659,"1724":1660,"1805":1660,"2329":1660,"1726":1661,"1820":1661,"1730":1663,"1806":1663,"1854":1663,"1731":1664,"1865":1664,"1732":1665,"1864":1665,"1733":1666,"1871":1666,"1734":1667,"1825":1667,"1735":1668,"1832":1668,"1736":1669,"1858":1669,"1738":1670,"1840":1670,"1739":1671,"1814":1671,"1740":1672,"1793":1672,"1741":1673,"1847":1673,"1744":1675,"1822":1675,"1749":1677,"1877":1677,"1750":1678,"1821":1678,"1757":1684,"1769":1684,"1768":1692,"1827":1692,"1772":1694,"1862":1694};
+        let aliasVerificados = Object.create(null);
+        function fichaAccesible(o){ return !!o.ruta_onedrive || (o.fuente_ridrom===true && o.doi==='10.17811/ridrom.35.1.2025.138-182'); }
         const cargaCatalogo = Promise.all([
             fetch('catalogo.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Catálogo no disponible');return r.json();}),
             fetch('catalogo-vinculos.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Vínculos no disponibles');return r.json();}).catch(()=>({enlaces:{}})),
-            fetch('catalogo-adicional.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Ampliación no disponible');return r.json();}).catch(()=>[])
-        ]).then(([data,mapa,adicionales]) => {
+            fetch('catalogo-adicional.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Ampliación no disponible');return r.json();}).catch(()=>[]),
+            fetch('identidades-verificadas.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}))
+        ]).then(([data,mapa,adicionales,alias]) => {
+                aliasVerificados=alias;
                 data = data.map((o,i)=>({...o,...mapa.enlaces[String(i)],...fichasContrastadas.get(o.archivo_original),identidad_documental:identidadCatalogo[i]})).concat(adicionales);
                 if (!Array.isArray(data)) throw new Error('Formato de catálogo inválido');
                 const obras = new Map();
@@ -570,44 +574,32 @@
             const t=normalizarTexto(o.titulo),a=normalizarTexto(o.autor),y=normalizarTexto(o.ano);
             return t.length>=12&&a&& !/no identificado|desconocido|varios/.test(a)&& !/sin titulo|no identificado/.test(t)?JSON.stringify([t,a,y]):'';
         }
-        function deduplicarResultados(lista){
-            const padres=lista.map((_,i)=>i),claves=new Map(),titulos=new Map();
-            const fechas=lista.map(({obra:o})=>new Set(String(o.ano||'').match(/\b(?:1[5-9]\d{2}|20\d{2})\b/g)||[]));
-            const autores=lista.map(({obra:o})=>normalizarTexto(o.autor).split(' ').filter(t=>t.length>1&&!['de','del','la','los','no','identificado','autor','desconocido','varios'].includes(t)));
-            function compatible(a,b){return a.length&&b.length&&(a.every(t=>b.includes(t))||b.every(t=>a.includes(t)));}
-            function raiz(i){while(padres[i]!==i){padres[i]=padres[padres[i]];i=padres[i];}return i;}
-            function unir(i,j){const a=raiz(i),b=raiz(j);if(a===b)return;padres[a]=b;for(const y of fechas[a])fechas[b].add(y);}
-            // Identidad por ruta, huella ya publicada o ficha bibliográfica coincidente.
-            lista.forEach(({obra:o},i)=>{
-                const b=claveBibliografica(o);
-                const keys=[o.ruta_onedrive&&'ruta:'+o.ruta_onedrive,o.grupo_contenido&&'grupo:'+o.grupo_contenido,o.identidad_documental&&'identidad:'+o.identidad_documental,b&&'biblio:'+b].filter(Boolean);
-                for(const k of keys){if(claves.has(k))unir(i,claves.get(k));else claves.set(k,i);}
-            });
-            // Un título específico y un autor abreviado compatible permiten reunir fichas incompletas.
-            // Las fechas explícitas incompatibles no se fusionan por semejanza bibliográfica.
-            lista.forEach(({obra:o},i)=>{
-                const t=normalizarTexto(o.titulo);
-                if(t.length<22||!autores[i].length)return;
-                if(!titulos.has(t))titulos.set(t,[]);
-                titulos.get(t).push(i);
-            });
-            for(const ids of titulos.values()){
-                ids.sort((i,j)=>fechas[j].size-fechas[i].size);
-                for(let x=0;x<ids.length;x++)for(let y=0;y<x;y++){
-                    const i=ids[x],j=ids[y],a=raiz(i),b=raiz(j);
-                    if(a===b||!compatible(autores[i],autores[j]))continue;
-                    if(fechas[a].size&&fechas[b].size&&![...fechas[a]].some(v=>fechas[b].has(v)))continue;
-                    unir(i,j);
-                }
+        async function deduplicarResultados(lista){
+            // La tabla pública no incluye rutas de copias locales.
+            const identidades = await Promise.all(lista.map(async ({obra})=>{
+                if(!obra.ruta_onedrive || !globalThis.crypto?.subtle) return null;
+                const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(obra.ruta_onedrive));
+                const id=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+                return Object.hasOwn(aliasVerificados,id)?aliasVerificados[id]:null;
+            }));
+            const grupos=new Map(), declaradas=new Map();
+            for (const [i,r] of lista.entries()) {
+                const obra=r.obra, ruta=obra.ruta_onedrive;
+                const canon=ruta;
+                const parte=obra.componente || '';
+                const g=identidades[i]?'bytes-'+identidades[i]:(obra.grupo_contenido?'grupo-'+obra.grupo_contenido:(obra.identidad_documental?'ref-'+obra.identidad_documental:''));
+                const rutaKey=canon ? JSON.stringify(['pdf',canon,parte]) : '';
+                const contentKey=g?JSON.stringify(['identidad-verificada',g,parte]):'';
+                const doiKey=obra.doi&&/^10\./.test(obra.doi)?JSON.stringify(['doi',obra.doi.toLowerCase(),parte]):'';
+                const k=[rutaKey,contentKey,doiKey].map(k=>declaradas.get(k)).find(Boolean) || rutaKey || doiKey || contentKey;
+                if(!k) continue;
+                for(const alias of [rutaKey,contentKey,doiKey]) if(alias)declaradas.set(alias,k);
+                const item={...r,obra:{...obra,...(canon?{ruta_onedrive:canon}:{})}};
+                const previa=grupos.get(k);
+                if(!previa){grupos.set(k,item);continue;}
+                const mejor=(previa.obra.origen&&!obra.origen)|| (!!obra.resumen&&!previa.obra.resumen)?item:previa;
+                grupos.set(k,{...mejor,score:Math.max(previa.score,r.score),texto:previa.texto||r.texto});
             }
-            const grupos=new Map();
-            lista.forEach((r,i)=>{
-                const k=raiz(i),prev=grupos.get(k);
-                if(!prev){grupos.set(k,{...r});return;}
-                const calidad=x=>(x.obra.origen?0:4)+(x.obra.ruta_onedrive?4:0)+(x.obra.resumen?1:0)+(/\b\d{4}\b/.test(x.obra.ano||'')?2:0)+Math.min(2,normalizarTexto(x.obra.autor).split(' ').length/3);
-                const mejor=calidad(r)>calidad(prev)?r:prev,otro=mejor===r?prev:r;
-                grupos.set(k,{...mejor,obra:{...otro.obra,...mejor.obra,ruta_onedrive:mejor.obra.ruta_onedrive||otro.obra.ruta_onedrive,autor:normalizarTexto(mejor.obra.autor).length>=normalizarTexto(otro.obra.autor).length?mejor.obra.autor:otro.obra.autor,ano:/\b\d{4}\b/.test(mejor.obra.ano||'')?mejor.obra.ano:otro.obra.ano||mejor.obra.ano},score:Math.max(r.score,prev.score),texto:r.texto||prev.texto});
-            });
             return [...grupos.values()].sort((a,b)=>b.score-a.score);
         }
         let versionBusqueda = 0;
@@ -659,12 +651,12 @@
             try {
                 const hits=busquedaAutor||busquedaContextual?[]:await buscarIndice([textoBusqueda,...alternativas]);
                 if(version!==versionBusqueda)return;
-                const porRuta=new Map(catalogo.filter(o=>o.ruta_onedrive).map(o=>[o.ruta_onedrive,o]));
+                const porRuta=new Map(catalogo.filter(o=>o.ruta_onedrive&&!o.componente).map(o=>[o.ruta_onedrive,o]));
                 const indice=await cargaIndice;
                 const rutasPorNombre=new Map();
                 for(const ruta of (indice?.docs||[])){const k=ruta.split('/').pop().normalize('NFC').toLowerCase();if(rutasPorNombre.has(k))rutasPorNombre.set(k,null);else rutasPorNombre.set(k,ruta);}
                 for(const o of catalogo){
-                    if(o.ruta_onedrive&&indice?.docs.includes(o.ruta_onedrive))continue;
+                    if(o.componente||o.fuente_ridrom||(o.ruta_onedrive&&indice?.docs.includes(o.ruta_onedrive)))continue;
                     const candidatas=[...new Set(nombresObra(o).map(n=>rutasPorNombre.get(n)).filter(Boolean))];
                     if(candidatas.length===1){if(!porRuta.has(candidatas[0]))porRuta.set(candidatas[0],o);for(const r of resultados)if(r.obra===o)r.obra={...o,ruta_onedrive:candidatas[0]};}
                 }
@@ -690,10 +682,12 @@
                 resultados.sort((a,b)=>b.score-a.score);
             } catch(e){estadoIndice='no disponible';}
             if(version!==versionBusqueda)return;
-            resultados=deduplicarResultados(resultados.filter(r=>r.obra.ruta_onedrive&&!esArchivoAuxiliar(r.obra.ruta_onedrive)).map(r=>{
+            const unificados=await deduplicarResultados(resultados.filter(r=>fichaAccesible(r.obra)&&!esArchivoAuxiliar(r.obra.ruta_onedrive)).map(r=>{
                 if(/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)))r.obra={...r.obra,...fichaDesdeRuta(r.obra.ruta_onedrive)};
                 return r;
-            })).filter(r=>r.obra.ruta_onedrive&&!esFuentePrimaria(r.obra)&&!/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)));
+            })).filter(r=>fichaAccesible(r.obra)&&!esFuentePrimaria(r.obra)&&!/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)));
+            if(version!==versionBusqueda)return;
+            resultados=unificados;
             await mostrarFuentesRomanas(textoBusqueda,version);
             if(version!==versionBusqueda)return;
             pagina=0;
@@ -789,7 +783,7 @@
                 if (obra.nota_documental) {
                     const nota=document.createElement('p'); nota.textContent=obra.nota_documental; tarjeta.append(nota);
                 }
-                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=urlDocumento(obra.ruta_onedrive); enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent='Abrir documento · acceso UMU'; tarjeta.append(enlace);
+                const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=obra.ruta_onedrive ? urlDocumento(obra.ruta_onedrive)+(Number.isSafeInteger(obra.pagina_pdf)?'#page='+obra.pagina_pdf:'') : 'https://reunido.uniovi.es/index.php/ridrom/article/view/22771'; enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent=obra.ruta_onedrive?(obra.pagina_pdf?'Abrir volumen · p. '+obra.pagina_pdf+' · acceso UMU':'Abrir documento · acceso UMU'):'Abrir edición oficial en RIDROM'; tarjeta.append(enlace);
                 contenedor.append(tarjeta);
             }
             const total=Math.ceil(resultados.length/PAGE_SIZE);
