@@ -39,7 +39,7 @@
 
         .filtros-pildora { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 40px; }
         .filtros-pildora label { display: inline-block; padding: 8px 18px; background: #e8ecef; color: #555; border-radius: 20px; cursor: pointer; font-size: 0.95rem; font-weight: 600; transition: all 0.2s; border: 2px solid transparent; }
-        .filtros-pildora input[type="radio"] { display: none; }
+
         .filtros-pildora input[type="radio"]:checked + label { background: white; color: var(--rojo-umu); border-color: var(--rojo-umu); box-shadow: 0 2px 5px rgba(198,12,48,0.2); }
 
         .layout-resultados { display: none; grid-template-columns: 1fr 1fr; gap: 30px; max-width: 1300px; margin: 0 auto 40px auto; padding: 0 20px; align-items: start; }
@@ -56,13 +56,15 @@
 
         .seccion-recursos { max-width: 1200px; margin: 0 auto 50px auto; padding: 0 20px; }
         .seccion-recursos h3 { text-align: center; color: #444; margin-bottom: 30px; font-size: 1.4rem; }
-        .grid-recursos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
-        .recurso-card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); display: flex; flex-direction: column; }
+        .grid-recursos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+        @media (min-width: 640px) { .grid-recursos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (min-width: 1150px) { .grid-recursos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        .recurso-card { min-width: 0; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); display: flex; flex-direction: column; }
         .recurso-card h4 { margin: 0 0 10px 0; font-size: 1.15rem; color: #111; }
         .recurso-card p { font-size: 0.95rem; color: #666; margin-bottom: 20px; flex-grow: 1; }
         
         .mini-busqueda { display: flex; margin-bottom: 10px; }
-        .mini-busqueda input { flex-grow: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px 0 0 4px; outline: none; }
+        .mini-busqueda input { flex: 1 1 0; min-width: 0; padding: 10px; border: 1px solid #ccc; border-radius: 4px 0 0 4px; outline: none; }
         .mini-busqueda button { background: var(--azul-ebsco); color: white; border: none; padding: 0 15px; border-radius: 0 4px 4px 0; cursor: pointer; }
         
         .btn-recurso { text-align: center; padding: 10px; border-radius: 4px; text-decoration: none; font-weight: bold; font-size: 0.9rem; display: block; margin-bottom: 8px; transition: background 0.2s; }
@@ -74,12 +76,7 @@
         footer { text-align: center; padding: 20px; color: #888; border-top: 1px solid #ddd; margin-top: 40px; }
         footer a { color: #555; text-decoration: none; font-weight: bold; }
 
-        .modal-fondo { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
-        .modal-contenido { background-color: #fff; margin: 5vh auto; padding: 30px; border-radius: 12px; width: 90%; max-width: 700px; max-height: 85vh; overflow-y: auto; box-shadow: 0 5px 25px rgba(0,0,0,0.3); position: relative; animation: deslizarArriba 0.3s ease-out; line-height: 1.6; }
-        .cerrar-modal { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; transition: color 0.2s; position: sticky; top: -20px; text-align: right; display: block; }
         .cerrar-modal:hover { color: var(--rojo-umu); }
-        .btn-modal-descarga { display: inline-block; background: var(--rojo-umu); color: white; padding: 12px 25px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 1.05rem; box-shadow: 0 4px 6px rgba(198,12,48,0.3); transition: transform 0.2s; margin-top: 15px; }
-        .btn-modal-descarga:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(198,12,48,0.4); }
         @keyframes deslizarArriba { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
         @media (max-width: 900px) {
@@ -87,6 +84,36 @@
             .caja-busqueda-gigante input { font-size: 1rem; padding: 15px; }
             .caja-busqueda-gigante button { padding: 0 20px; font-size: 1rem; }
         }
+        .solo-lector, .filtros-pildora input[type="radio"] { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .filtros-pildora input[type="radio"]:focus-visible + label { outline: 2px solid #005a9e; outline-offset: 3px; }
+        .modos-biblioteca { border: 0; margin: 0; min-width: 0; padding: 0; }
+        .hero-section .orientacion-busqueda { margin: .4rem 0 1.1rem; }
+        .modos-principales { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; max-width: 39rem; margin-inline: auto; }
+        .modos-principales label { display: block; text-align: left; border-radius: 12px; padding: .65rem .85rem; line-height: 1.3; }
+        .modos-principales small { display: block; margin-top: .25rem; font-size: .82rem; font-weight: normal; color: #435466; }
+        .mas-busquedas summary, .seccion-recursos > summary { cursor: pointer; color: #355a72; font-weight: 600; }
+        .mas-busquedas .filtros-pildora { margin: .6rem 0 0 !important; }
+        .hero-section .ayuda-biblioteca { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1rem; margin: .75rem 0 0; font-size: .85rem; }
+        .ayuda-biblioteca a { color: #005a9e; }
+        .seccion-recursos > summary { max-width: 850px; margin: 0 auto; padding: .7rem 0; text-align: center; }
+        .seccion-recursos[open] > summary { margin-bottom: 1rem; }
+        #bibliotecario { background: white; color: #202933; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,.06); margin: 0 auto 2rem; padding: 1.25rem 1.5rem; width: min(850px, calc(100% - 2rem)); box-sizing: border-box; }
+        #bibliotecario h3 { font-size: 1.35rem; color: #003a6b; margin: 0 0 .4rem; }
+        .bib-fuente, .bib-nota { color: #474f55; font-size: .9rem; }
+        #accionesResultados { max-width: 850px; margin: -1rem auto 1rem; padding: 0 1rem; }
+        #volverInicio { border: 0; background: transparent; padding: .3rem .1rem; font: inherit; font-weight: 600; color: #005a9e; text-decoration: underline; cursor: pointer; }
+        @media (max-width: 600px) {
+            .caja-busqueda-gigante input { flex: 1 1 0; }
+            .caja-busqueda-gigante button { padding: 0 .9rem; font-size: 1rem; }
+            .filtros-pildora { gap: .45rem; }
+            .filtros-pildora label { padding: .4rem .8rem; }
+            .modos-principales { gap: .55rem; }
+            .modos-principales label { padding: .55rem .65rem; }
+
+        }
+        .ulpiano-titulo { color: var(--rojo-umu); margin: 0 0 .45rem; }
+        .aviso-ulpiano { border-inline-start: 3px solid #005a9e; background: #f2f6fa; color: #355064; font-size: .9rem; margin: 0 0 1rem; padding: .5rem .75rem; }
+        .texto-ulpiano { white-space: pre-wrap; }
     </style>
 </head>
 <body>
@@ -103,43 +130,49 @@
     </header>
 
     <div class="hero-section">
-        <h2>¿Qué concepto jurídico desea investigar?</h2>
-        <p>Busque conceptos jurídicos en títulos, materias y resúmenes, o localice una obra por autor. Los documentos se consultan mediante el acceso institucional de la UMU.</p>
+        <h2>Busca en la Biblioteca de Ulpiano</h2>
+        <p class="orientacion-busqueda">Escribe un tema, un título o un autor y pulsa <strong>Buscar</strong>.</p>
         
-        <a href="https://notebooklm.google.com/notebook/7984d1ca-0bfe-4df1-a3b4-f875f9af3a22" target="_blank" class="notebook-btn-hero">
-            Consulta al bibliotecario
-        </a>
-        
-        <div style="margin-bottom: 25px;">
-            <a href="#" onclick="abrirGuia(event)" style="color: #005a9e; text-decoration: none; font-weight: 600; font-size: 0.95rem;">
-                📖 ¿Cómo usar estas herramientas? (Instrucciones)
-            </a>
-            <span style="display: block; font-size: 0.8rem; color: #888; margin-top: 5px;">* El Chat con IA requiere iniciar sesión en Google</span>
-        </div>
-
         <div class="caja-busqueda-gigante">
-            <input type="text" id="cajaUnificada" placeholder="Ej.: buena fe, posesión, responsabilidad civil, litis contestatio…" onkeypress="if(event.key === 'Enter') ejecutarBusquedaGlobal()">
-            <button onclick="ejecutarBusquedaGlobal()">Buscar</button>
+            <input type="search" id="cajaUnificada" aria-label="Consulta jurídica" placeholder="Por ejemplo: comercio marítimo en Roma" onkeypress="if(event.key === 'Enter') ejecutarBusquedaGlobal()">
+            <button id="enviarConsulta" type="button" onclick="ejecutarBusquedaGlobal()">Buscar</button>
         </div>
 
-        <p id="estadoCatalogo" role="status" style="font-size:.9rem;color:#555">Cargando catálogo bibliográfico…</p>
-        <p style="font-size:.9rem"><a href="https://alba.um.es/" target="_blank" rel="noopener noreferrer">Catálogo ALBA · Biblioteca UMU</a></p>
-        <div class="filtros-pildora">
-            <input type="radio" id="f-ambos" name="modoBusca" value="ambos">
-            <label for="f-ambos">Catálogo + UlpianoIA</label>
-            
-            <input type="radio" id="f-doc" name="modoBusca" value="doctrina" checked>
-            <label for="f-doc">Buscar bibliografía</label>
-            <input type="radio" id="f-autor" name="modoBusca" value="autor">
-            <label for="f-autor">Buscar por autor</label>
-            
-            <input type="radio" id="f-ia" name="modoBusca" value="ulpiano">
-            <label for="f-ia">Solo UlpianoIA</label>
-            
-            <input type="radio" id="f-scholar" name="modoBusca" value="scholar">
-            <label for="f-scholar">Google Scholar</label>
-        </div>
+        <fieldset class="modos-biblioteca">
+            <legend class="solo-lector">Modo de búsqueda</legend>
+            <div class="filtros-pildora modos-principales">
+                <input type="radio" id="f-doc" name="modoBusca" value="doctrina" aria-describedby="ayudaModoBibliografia" checked>
+                <label for="f-doc">Libros y artículos <small id="ayudaModoBibliografia">Encuentra obras y abre el PDF</small></label>
+                <input type="radio" id="f-pasajes" name="modoBusca" value="pasajes" aria-describedby="ayudaModoPasajes">
+                <label for="f-pasajes">Consulta al bibliotecario <small id="ayudaModoPasajes">Oriéntate en el catálogo con NotebookLM</small></label>
+            </div>
+            <details class="mas-busquedas">
+                <summary>Más opciones</summary>
+                <div class="filtros-pildora">
+                    <input type="radio" id="f-autor" name="modoBusca" value="autor">
+                    <label for="f-autor">Por autor</label>
+                    <input type="radio" id="f-ia" name="modoBusca" value="ulpiano">
+                    <label for="f-ia">Solo UlpianoIA</label>
+                </div>
+            </details>
+        </fieldset>
+        <p class="ayuda-biblioteca">
+            <span id="estadoCatalogo" class="solo-lector" role="status">Cargando catálogo bibliográfico…</span>
+            <span>Para abrir los PDF, inicia sesión con tu cuenta UMU.</span>
+        </p>
     </div>
+
+    <nav id="accionesResultados" aria-label="Navegación de resultados" hidden>
+        <button id="volverInicio" type="button" onclick="volverInicioBiblioteca()">← Volver al inicio</button>
+    </nav>
+
+    <section id="bibliotecario" hidden aria-labelledby="bibliotecarioTitulo">
+        <h3 id="bibliotecarioTitulo">Consulta al bibliotecario</h3>
+        <p>Usa el cuaderno de NotebookLM para orientarte en el catálogo de la biblioteca. Los PDF se consultan desde sus fichas con acceso UMU.</p>
+        <p>La búsqueda directa de pasajes con número de página todavía no está disponible en esta web.</p>
+        <p id="bibliotecarioConsulta" class="bib-fuente" hidden></p>
+        <a href="https://notebooklm.google.com/notebook/7984d1ca-0bfe-4df1-a3b4-f875f9af3a22" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">Abrir el cuaderno en NotebookLM</a>
+    </section>
 
     <div class="layout-resultados" id="panelResultados">
         <div class="columna-ulpiano" id="columnaUlpiano">
@@ -158,97 +191,100 @@
         </div>
     </div>
 
-    <div class="seccion-recursos">
-        <h3>Recursos Adicionales y Bases de Datos</h3>
+    <details class="seccion-recursos">
+        <summary>Bases de datos y recursos externos</summary>
         <div class="grid-recursos">
             
             <div class="recurso-card">
-                <h4>🌍 Red EBSCOhost</h4>
-                <p>Revistas científicas y artículos internacionales suscritos por la UM.</p>
-                <div class="mini-busqueda">
-                    <input type="text" id="cajaEbsco" placeholder="Buscar en EBSCO...">
-                    <button onclick="buscarEbsco()">🔍</button>
-                </div>
+                <h4>Buscar más bibliografía</h4>
+                <p>Google Scholar y Dialnet reutilizan lo escrito en la caja principal.</p>
+                <a id="buscarScholarExterno" href="https://scholar.google.es/" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">Google Scholar</a>
+                <a id="buscarDialnetExterno" href="https://dialnet.unirioja.es/" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">Dialnet</a>
             </div>
 
             <div class="recurso-card">
-                <h4>📚 Fundación Dialnet</h4>
-                <p>Hemeroteca de artículos científicos, tesis y revistas jurídicas en español.</p>
-                <div class="mini-busqueda">
-                    <input type="text" id="cajaDialnet" placeholder="Buscar en Dialnet...">
-                    <button onclick="window.open('https://dialnet.unirioja.es/buscar/documentos?querysDismax.DOCUMENTAL_TODO=' + encodeURIComponent(document.getElementById('cajaDialnet').value), '_blank')">🔍</button>
-                </div>
+                <h4>Revistas y libros</h4>
+                <p>Algunos textos requieren acceso institucional.</p>
+                <a id="buscarEbscoExterno" href="https://research.ebsco.com/c/ysgo7r/search" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">EBSCOhost</a>
+                <a href="https://www.jstor.org/" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">JSTOR</a>
             </div>
 
             <div class="recurso-card">
-                <h4>📜 Revista RIDROM</h4>
-                <p>Revista Internacional de Derecho Romano (Universidad de Oviedo). Artículos y doctrina en acceso abierto.</p>
-                <div class="mini-busqueda">
-                    <input type="text" id="cajaRidrom" placeholder="Buscar en RIDROM...">
-                    <button onclick="window.open('https://reunido.uniovi.es/index.php/ridrom/search/search?query=' + encodeURIComponent(document.getElementById('cajaRidrom').value), '_blank')">🔍</button>
-                </div>
+                <h4>Localizar una copia</h4>
+                <p>Una vez en la web, busca por el título de la obra.</p>
+                <a href="https://www.researchgate.net/" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">ResearchGate</a>
+                <a href="https://www.academia.edu/" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">Academia.edu</a>
+            </div>
+
+            <div class="recurso-card">
+                <h4>📜 Revistas especializadas</h4>
+                <p>Cada revista abre su propio buscador.</p>
+                <a href="https://reunido.uniovi.es/index.php/ridrom/search" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">RIDROM</a>
+                <a href="https://www.rehj.cl/index.php/rehj/search" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">REHJ</a>
+                <a href="https://www.iustel.com/v2/revistas/buscador.asp?d=1&amp;id=11" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">RGDR</a>
             </div>
 
             <div class="recurso-card">
                 <h4>🏛️ Biblioteca de Doctrina (BOE)</h4>
                 <p>Buscador oficial del BOE. Incluye el <em>Anuario de Historia del Derecho</em> y <em>Derecho y Bases Romanísticas del Derecho Contemporáneo</em>.</p>
-                <a href="https://www.boe.es/biblioteca_juridica/anuarios_derecho/anuarios_derecho.php?tipo_anuario=R" target="_blank" class="btn-recurso btn-blue">Abrir buscador de Anuarios</a>
+                <a href="https://www.boe.es/biblioteca_juridica/anuarios_derecho/anuarios_derecho.php?tipo_anuario=R" target="_blank" class="btn-recurso btn-blue">Anuarios del BOE</a>
             </div>
 
             <div class="recurso-card">
                 <h4>🏛️ The Roman Law Library</h4>
                 <p>Fuentes clásicas primarias (Univ. de Grenoble).</p>
-                <a href="https://droitromain.univ-grenoble-alpes.fr/" target="_blank" class="btn-recurso btn-blue">Ver en idioma original</a>
-                <a href="https://translate.google.com/translate?hl=es&sl=la&tl=es&u=https://droitromain.univ-grenoble-alpes.fr/" target="_blank" class="btn-recurso btn-blue">Traducir al español</a>
+                <a href="https://droitromain.univ-grenoble-alpes.fr/" target="_blank" class="btn-recurso btn-blue">Texto original</a>
+                <a href="https://translate.google.com/translate?hl=es&sl=la&tl=es&u=https://droitromain.univ-grenoble-alpes.fr/" target="_blank" class="btn-recurso btn-blue">Traducción al español</a>
             </div>
 
             <div class="recurso-card">
-                <h4>📖 Biblioteca y Docencia</h4>
-                <p>Catálogo oficial y plataformas de apoyo universitario.</p>
-                <a href="https://alba.um.es/" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">Consultar catálogo ALBA</a>
-                <a href="https://bib-antonioreverte.um.es/" target="_blank" class="btn-recurso btn-outline">Bib. Antonio Reverte</a>
-                <a href="https://derechoromano.netlify.app/" target="_blank" class="btn-recurso btn-outline">Guía Interactiva</a>
+                <h4>📖 Biblioteca Antonio Reverte</h4>
+                <p>Repositorio de doctrina clásica de Derecho privado, creado por el Departamento de Derecho Civil de la Universidad de Murcia en homenaje al profesor Antonio Reverte.</p>
+                <a href="https://bib-antonioreverte.um.es/" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">Biblioteca Antonio Reverte</a>
             </div>
-            
+
+            <div class="recurso-card">
+                <h4>📖 Biblioteca Universidad de Murcia</h4>
+                <p>Localiza libros y revistas en el catálogo oficial de la Universidad de Murcia.</p>
+                <a href="https://alba.um.es/" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">Catálogo ALBA</a>
+            </div>
+
         </div>
-    </div>
-
-    <div id="modalGuia" class="modal-fondo">
-        <div class="modal-contenido">
-            <span class="cerrar-modal" onclick="cerrarGuia()">&times;</span>
-            <h2 style="color: var(--rojo-umu); border-bottom: 2px solid #eee; padding-bottom: 10px; margin-top: 0;">🏛️ Instrucciones de Biblioulpiano</h2>
-            
-            <p>Bienvenido a la plataforma integrada de investigación romanística. Dependiendo de tu fase de estudio, debes utilizar la herramienta adecuada:</p>
-            
-            <h4 style="color: var(--azul-ebsco); margin-bottom: 5px;">1. Catálogo bibliográfico</h4>
-            <p style="margin-top: 0; font-size: 0.95rem;"><strong>Para qué sirve:</strong> Para localizar fichas del catálogo y consultar las obras mediante el acceso institucional de la UMU.<br>
-            <strong>Cómo usar:</strong> Selecciona "Catálogo bibliográfico", escribe tu concepto y pulsa buscar. Obtendrás fichas paginadas con enlaces individuales a las obras (acceso UMU). Si una obra no figura, consulta ALBA.</p>
-
-            <h4 style="color: var(--azul-ebsco); margin-bottom: 5px;">2. Solo UlpianoIA (El Oráculo Clásico)</h4>
-            <p style="margin-top: 0; font-size: 0.95rem;"><strong>Para qué sirve:</strong> Para obtener definiciones rápidas, naturaleza jurídica y la evolución dogmática basada en fuentes primarias.<br>
-            <strong>Nota:</strong> Esta IA elabora síntesis estructurales, no lee los PDFs contemporáneos.</p>
-
-            <h4 style="color: var(--azul-ebsco); margin-bottom: 5px;">3. ✨ Chat con IA (NotebookLM)</h4>
-            <p style="margin-top: 0; font-size: 0.95rem;"><strong>Para qué sirve:</strong> Es tu asistente de tesis. Permite "chatear" directamente con el contenido íntegro de los cientos de PDFs del repositorio.<br>
-            <strong>El formato de consulta ideal:</strong> No hagas preguntas genéricas. Usa instrucciones precisas como: <em>"Actúa como un investigador. Busca qué dicen los autores sobre [tu tema]. Haz un resumen e incluye las citas entre paréntesis indicando Autor, Libro y Página."</em></p>
-
-            <div style="background-color: #fdf5f6; border-left: 4px solid var(--rojo-umu); padding: 15px; margin-top: 20px; border-radius: 4px;">
-                <strong>⚠️ Regla de Oro del Investigador:</strong><br>
-                La IA sugiere, el investigador verifica. Si el Chat con IA te ofrece una cita excelente, acude siempre al PDF original (usando la búsqueda de "Solo Doctrina") para comprobar el contexto exacto antes de llevarlo a tu tesis.
-            </div>
-
-            <div style="text-align: center; margin-top: 25px; border-top: 2px solid #eee; padding-top: 20px;">
-                <p style="margin-bottom: 10px; font-weight: 600; color: #444;">¿Necesitas ayuda para estructurar tu investigación?</p>
-                <a href="guia_tesis.pdf" target="_blank" class="btn-modal-descarga">
-                    📥 Descargar Guía Completa de la Tesis (PDF)
-                </a>
-            </div>
-        </div>
-    </div>
+    </details>
 
     <footer>
-        © <a href="https://diaz-bautista.netlify.app" target="_blank">Prof. Adolfo A. Díaz-Bautista Cremades</a> | Universidad de Murcia
+        <a href="https://www.um.es/derechoromano/diazbautista/" target="_blank" rel="noopener noreferrer">© Prof. Adolfo A. Díaz-Bautista Cremades</a> | Universidad de Murcia
     </footer>
+
+    <script>
+    (() => {
+        // Mismo aviso ligero que en la guía: la raíz de Render no ejecuta consultas IA.
+        function despertarRender() {
+            const clave = 'biblioulpiano:render-intento';
+            const ahora = Date.now();
+            try {
+                const anterior = Number(sessionStorage.getItem(clave));
+                if (anterior > 0 && ahora - anterior >= 0 && ahora - anterior < 180000) return;
+                sessionStorage.setItem(clave, String(ahora));
+            } catch (_) { /* La página sigue funcionando sin almacenamiento. */ }
+
+            const opciones = {
+                method: 'GET',
+                mode: 'no-cors',
+                credentials: 'omit',
+                referrerPolicy: 'no-referrer',
+                cache: 'no-store'
+            };
+            if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+                opciones.signal = AbortSignal.timeout(12000);
+            }
+            fetch('https://derechoromano-ecma.onrender.com/', opciones).catch(() => {});
+        }
+
+        if (document.prerendering) document.addEventListener('prerenderingchange', despertarRender, {once:true});
+        else despertarRender();
+    })();
+    </script>
 
     <script>
         const RUTA_REAL_ONEDRIVE = "https://univmurcia-my.sharepoint.com/my?id=%2Fpersonal%2Fadiaz-bautista_um_es%2FDocuments%2FBiblioteca%20Juridica%2FRepositorio_Doctorandos";
@@ -298,19 +334,28 @@
                 document.getElementById('estadoCatalogo').textContent = 'No se pudo cargar el catálogo. Consulte ALBA o vuelva a intentarlo.';
             });
 
-        function abrirGuia(event) { event.preventDefault(); document.getElementById('modalGuia').style.display = 'block'; }
-        function cerrarGuia() { document.getElementById('modalGuia').style.display = 'none'; }
-        window.onclick = function(event) { const modal = document.getElementById('modalGuia'); if (event.target == modal) modal.style.display = "none"; }
 
-        function buscarEbsco() {
-            const termino = document.getElementById('cajaEbsco').value.trim();
-            const urlBase = "https://research.ebsco.com/c/ysgo7r/search";
-            window.open(termino ? urlBase + "?query=" + encodeURIComponent(termino) : urlBase, '_blank');
+        function actualizarBuscadoresExternos() {
+            const consulta = document.getElementById('cajaUnificada').value.trim();
+            const configurar = (id, base, ruta, parametro, otros = {}) => {
+                const destino = new URL(consulta ? ruta : base);
+                if (consulta) {
+                    for (const [clave, valor] of Object.entries(otros)) destino.searchParams.set(clave, valor);
+                    destino.searchParams.set(parametro, consulta);
+                }
+                document.getElementById(id).href = destino.href;
+            };
+            configurar('buscarScholarExterno', 'https://scholar.google.es/', 'https://scholar.google.es/scholar', 'q', {hl:'es'});
+            configurar('buscarDialnetExterno', 'https://dialnet.unirioja.es/', 'https://dialnet.unirioja.es/buscar/documentos', 'querysDismax.DOCUMENTAL_TODO');
+            configurar('buscarEbscoExterno', 'https://research.ebsco.com/c/ysgo7r/search', 'https://research.ebsco.com/c/ysgo7r/search', 'query');
         }
+        document.getElementById('cajaUnificada').addEventListener('input',actualizarBuscadoresExternos);
+        document.getElementById('cajaUnificada').addEventListener('change',actualizarBuscadoresExternos);
+        document.querySelectorAll('#buscarScholarExterno,#buscarDialnetExterno,#buscarEbscoExterno').forEach(enlace=>enlace.addEventListener('click',actualizarBuscadoresExternos));
 
         function ejecutarBusquedaGlobal() {
             const termino = document.getElementById('cajaUnificada').value.trim();
-            if (!termino) return;
+            if (!termino && !document.getElementById("f-pasajes").checked) return;
 
             const opcionSeleccionada = document.querySelector('input[name="modoBusca"]:checked');
             if (!opcionSeleccionada) {
@@ -319,22 +364,23 @@
             }
 
             const modoSeleccionado = opcionSeleccionada.value;
+            document.getElementById('accionesResultados').hidden = false;
+            versionBusqueda++;
+            cancelarConsultaUlpiano();
+
+            if (modoSeleccionado === 'pasajes') {
+                mostrarBibliotecario(termino);
+                return;
+            }
+            ocultarBibliotecario();
+
             const panelResultados = document.getElementById('panelResultados');
             const divUlpiano = document.getElementById('columnaUlpiano');
             const divCatalogo = document.getElementById('columnaCatalogo');
 
-            if (modoSeleccionado === 'scholar') {
-                window.open("https://scholar.google.es/scholar?hl=es&q=" + encodeURIComponent(termino), '_blank');
-                return;
-            }
-
             panelResultados.style.display = 'grid';
 
-            if (modoSeleccionado === 'ambos') {
-                panelResultados.style.gridTemplateColumns = '1fr 1fr';
-                divUlpiano.style.display = 'block'; divCatalogo.style.display = 'block';
-                filtrarCatalogo(termino); consultarUlpiano(termino);
-            } else if (modoSeleccionado === 'doctrina' || modoSeleccionado === 'autor') {
+            if (modoSeleccionado === 'doctrina' || modoSeleccionado === 'autor') {
                 panelResultados.style.gridTemplateColumns = '1fr'; 
                 divUlpiano.style.display = 'none'; divCatalogo.style.display = 'block';
                 filtrarCatalogo(termino, modoSeleccionado === 'autor');
@@ -343,6 +389,45 @@
                 divUlpiano.style.display = 'block'; divCatalogo.style.display = 'none';
                 consultarUlpiano(termino);
             }
+        }
+
+        function ocultarBibliotecario() {
+            document.getElementById('bibliotecario').hidden = true;
+        }
+
+        function mostrarBibliotecario(termino) {
+            document.getElementById('panelResultados').style.display = 'none';
+            const nota = document.getElementById('bibliotecarioConsulta');
+            nota.hidden = !termino;
+            nota.textContent = termino ? 'Puedes copiar esta consulta al cuaderno: ' + termino : '';
+            document.getElementById('bibliotecario').hidden = false;
+        }
+
+        let consultaUlpianoActiva;
+        function cancelarConsultaUlpiano() {
+            consultaUlpianoActiva?.abort();
+            consultaUlpianoActiva = undefined;
+        }
+        function volverInicioBiblioteca() {
+            versionBusqueda++;
+            cancelarConsultaUlpiano();
+            ocultarBibliotecario();
+            resultados = [];
+            pagina = 0;
+            document.getElementById('accionesResultados').hidden = true;
+            document.getElementById('panelResultados').style.display = 'none';
+            for (const id of ['fuentesRomanas', 'contenedorResultados', 'paginacion']) document.getElementById(id).replaceChildren();
+            document.getElementById('bibliotecarioConsulta').textContent = '';
+            for (const id of ['contadorResultados','ulpianoResultado']) document.getElementById(id).textContent = 'Esperando consulta…';
+            document.querySelector('.mas-busquedas').open = false;
+            const modo = document.getElementById('f-doc');
+            modo.checked = true;
+            modo.dispatchEvent(new Event('change'));
+            const campo = document.getElementById('cajaUnificada');
+            campo.value = '';
+            actualizarBuscadoresExternos();
+            campo.focus({preventScroll:true});
+            window.scrollTo(0, 0);
         }
 
         function normalizarTexto(texto) {
@@ -445,7 +530,7 @@
             return r.json();
         }
         const cargaIndice=jsonIndice('manifest.json').then(async m=>{
-            if(m.version!==1||(m.revision_privada!==false && !['localhost','127.0.0.1','[::1]'].includes(location.hostname))||!Array.isArray(m.fragmentos))throw Error('Índice no publicado');
+            if(m.version!==1||m.revision_privada!==false||!Array.isArray(m.fragmentos))throw Error('Índice no publicado');
             const docs=await jsonIndice('documentos.json');
             if(!Array.isArray(docs)||docs.length!==m.documentos)throw Error('Índice incoherente');
             document.getElementById('estadoCatalogo').textContent = catalogo.length.toLocaleString('es-ES')+' fichas bibliográficas · índice de términos disponible';
@@ -744,10 +829,40 @@
             nav.append(anterior,estado,siguiente);
         }
 
+        function atribucionUlpiano(proveedor) {
+            switch (proveedor) {
+                case 'gemini': return 'Respuesta generada por Gemini (Google). Puede contener errores: comprueba las citas y las fuentes.';
+                case 'openai': return 'Respuesta generada por un modelo de OpenAI. Puede contener errores: comprueba las citas y las fuentes.';
+                case 'docente': return 'Respuesta docente revisada. Comprueba las citas y las fuentes antes de usarlas.';
+                default: return 'UlpianoIA puede usar Gemini o modelos de OpenAI. Esta respuesta no identifica su procedencia. Comprueba las citas y las fuentes.';
+            }
+        }
+
+        function mostrarRespuestaUlpiano(divResultado, data) {
+            const titulo = document.createElement('h4');
+            titulo.className = 'ulpiano-titulo';
+            titulo.textContent = 'Respuesta';
+            const aviso = document.createElement('p');
+            aviso.className = 'aviso-ulpiano';
+            aviso.textContent = atribucionUlpiano(data.proveedor);
+            const cuerpo = document.createElement('p');
+            cuerpo.className = 'texto-ulpiano';
+            const trozos = String(data.respuesta || '').split(/(\*\*[^\n]*?\*\*)/g);
+            for (let i=0; i<trozos.length; i++) {
+                if (i%2 === 0) cuerpo.append(document.createTextNode(trozos[i]));
+                else {
+                    const negrita=document.createElement('strong');
+                    negrita.textContent=trozos[i].slice(2,-2);
+                    cuerpo.append(negrita);
+                }
+            }
+            divResultado.replaceChildren(titulo, aviso, cuerpo);
+        }
+
         async function consultarUlpiano(termino) {
     const divResultado = document.getElementById('ulpianoResultado');
     divResultado.innerHTML = '<span style="color:#666; font-style:italic;">⏳ Consultando al modelo (Puede tardar si estaba inactivo)...</span>';
-    const controller = new AbortController();
+    const controller = consultaUlpianoActiva = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 50000); 
 
     try {
@@ -765,13 +880,15 @@
         }
 
         const data = await response.json();
+        if (consultaUlpianoActiva !== controller) return;
         
         if (data.error) {
             divResultado.innerHTML = `<span style="color:#c60c30;">Error: ${data.error}</span>`;
         } else {
-            divResultado.innerHTML = `<h4 style="color:var(--rojo-umu); margin-top:0;">Respuesta:</h4><p>${data.respuesta}</p>`.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            mostrarRespuestaUlpiano(divResultado, data);
         }
     } catch (error) {
+        if (consultaUlpianoActiva !== controller) return;
         console.error("Error técnico al conectar con UlpianoIA:", error);
         
         // Diferenciación de errores para facilitar la detección
@@ -782,8 +899,25 @@
         } else {
             divResultado.innerHTML = `<span style="color:#c60c30;">Fallo técnico: ${error.message}</span>`;
         }
+    } finally {
+        clearTimeout(timeoutId);
+        if (consultaUlpianoActiva === controller) consultaUlpianoActiva = undefined;
     }
 }
     </script>
+<script>
+    (() => {
+        const campo = document.getElementById('cajaUnificada');
+        const boton = document.getElementById('enviarConsulta');
+        const cuaderno = document.getElementById('f-pasajes');
+        const ejemplo = campo.placeholder;
+        for (const opcion of document.querySelectorAll('input[name="modoBusca"]')) {
+            opcion.addEventListener('change', () => {
+                boton.textContent = cuaderno.checked ? 'Ver consulta' : 'Buscar';
+                campo.placeholder = cuaderno.checked ? 'Por ejemplo: comercio marítimo en Roma' : ejemplo;
+            });
+        }
+    })();
+</script>
 </body>
 </html>
