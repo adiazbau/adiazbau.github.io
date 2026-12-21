@@ -89,7 +89,9 @@
         .modos-biblioteca { border: 0; margin: 0; min-width: 0; padding: 0; }
         .hero-section .orientacion-busqueda { margin: .4rem 0 1.1rem; }
         .modos-principales { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; max-width: 39rem; margin-inline: auto; }
-        .modos-principales label { display: block; text-align: left; border-radius: 12px; padding: .65rem .85rem; line-height: 1.3; }
+        .modos-principales label, .modos-principales .enlace-cuaderno { display: block; text-align: left; border-radius: 12px; padding: .65rem .85rem; line-height: 1.3; }
+        .modos-principales .enlace-cuaderno { border: 1px solid #005a9e; background: #e7f2ff; color: #003a6b; text-decoration: none; font-weight: 600; }
+        .modos-principales .enlace-cuaderno:hover { background: #d3e8fa; }
         .modos-principales small { display: block; margin-top: .25rem; font-size: .82rem; font-weight: normal; color: #435466; }
         .mas-busquedas summary, .seccion-recursos > summary { cursor: pointer; color: #355a72; font-weight: 600; }
         .mas-busquedas .filtros-pildora { margin: .6rem 0 0 !important; }
@@ -97,9 +99,6 @@
         .ayuda-biblioteca a { color: #005a9e; }
         .seccion-recursos > summary { max-width: 850px; margin: 0 auto; padding: .7rem 0; text-align: center; }
         .seccion-recursos[open] > summary { margin-bottom: 1rem; }
-        #bibliotecario { background: white; color: #202933; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,.06); margin: 0 auto 2rem; padding: 1.25rem 1.5rem; width: min(850px, calc(100% - 2rem)); box-sizing: border-box; }
-        #bibliotecario h3 { font-size: 1.35rem; color: #003a6b; margin: 0 0 .4rem; }
-        .bib-fuente, .bib-nota { color: #474f55; font-size: .9rem; }
         #accionesResultados { max-width: 850px; margin: -1rem auto 1rem; padding: 0 1rem; }
         #volverInicio { border: 0; background: transparent; padding: .3rem .1rem; font: inherit; font-weight: 600; color: #005a9e; text-decoration: underline; cursor: pointer; }
         @media (max-width: 600px) {
@@ -108,7 +107,7 @@
             .filtros-pildora { gap: .45rem; }
             .filtros-pildora label { padding: .4rem .8rem; }
             .modos-principales { gap: .55rem; }
-            .modos-principales label { padding: .55rem .65rem; }
+            .modos-principales label, .modos-principales .enlace-cuaderno { padding: .55rem .65rem; }
 
         }
         .ulpiano-titulo { color: var(--rojo-umu); margin: 0 0 .45rem; }
@@ -143,8 +142,7 @@
             <div class="filtros-pildora modos-principales">
                 <input type="radio" id="f-doc" name="modoBusca" value="doctrina" aria-describedby="ayudaModoBibliografia" checked>
                 <label for="f-doc">Libros y artículos <small id="ayudaModoBibliografia">Encuentra obras y abre el PDF</small></label>
-                <input type="radio" id="f-pasajes" name="modoBusca" value="pasajes" aria-describedby="ayudaModoPasajes">
-                <label for="f-pasajes">Consulta al bibliotecario <small id="ayudaModoPasajes">Oriéntate en el catálogo con NotebookLM</small></label>
+                <a class="enlace-cuaderno" href="https://notebooklm.google.com/notebook/7984d1ca-0bfe-4df1-a3b4-f875f9af3a22" target="_blank" rel="noopener noreferrer">Consulta al bibliotecario <small>Abre el cuaderno en NotebookLM</small></a>
             </div>
             <details class="mas-busquedas">
                 <summary>Más opciones</summary>
@@ -165,14 +163,6 @@
     <nav id="accionesResultados" aria-label="Navegación de resultados" hidden>
         <button id="volverInicio" type="button" onclick="volverInicioBiblioteca()">← Volver al inicio</button>
     </nav>
-
-    <section id="bibliotecario" hidden aria-labelledby="bibliotecarioTitulo">
-        <h3 id="bibliotecarioTitulo">Consulta al bibliotecario</h3>
-        <p>Usa el cuaderno de NotebookLM para orientarte en el catálogo de la biblioteca. Los PDF se consultan desde sus fichas con acceso UMU.</p>
-        <p>La búsqueda directa de pasajes con número de página todavía no está disponible en esta web.</p>
-        <p id="bibliotecarioConsulta" class="bib-fuente" hidden></p>
-        <a href="https://notebooklm.google.com/notebook/7984d1ca-0bfe-4df1-a3b4-f875f9af3a22" target="_blank" rel="noopener noreferrer" class="btn-recurso btn-blue">Abrir el cuaderno en NotebookLM</a>
-    </section>
 
     <div class="layout-resultados" id="panelResultados">
         <div class="columna-ulpiano" id="columnaUlpiano">
@@ -355,7 +345,7 @@
 
         function ejecutarBusquedaGlobal() {
             const termino = document.getElementById('cajaUnificada').value.trim();
-            if (!termino && !document.getElementById("f-pasajes").checked) return;
+            if (!termino) return;
 
             const opcionSeleccionada = document.querySelector('input[name="modoBusca"]:checked');
             if (!opcionSeleccionada) {
@@ -367,12 +357,6 @@
             document.getElementById('accionesResultados').hidden = false;
             versionBusqueda++;
             cancelarConsultaUlpiano();
-
-            if (modoSeleccionado === 'pasajes') {
-                mostrarBibliotecario(termino);
-                return;
-            }
-            ocultarBibliotecario();
 
             const panelResultados = document.getElementById('panelResultados');
             const divUlpiano = document.getElementById('columnaUlpiano');
@@ -391,18 +375,6 @@
             }
         }
 
-        function ocultarBibliotecario() {
-            document.getElementById('bibliotecario').hidden = true;
-        }
-
-        function mostrarBibliotecario(termino) {
-            document.getElementById('panelResultados').style.display = 'none';
-            const nota = document.getElementById('bibliotecarioConsulta');
-            nota.hidden = !termino;
-            nota.textContent = termino ? 'Puedes copiar esta consulta al cuaderno: ' + termino : '';
-            document.getElementById('bibliotecario').hidden = false;
-        }
-
         let consultaUlpianoActiva;
         function cancelarConsultaUlpiano() {
             consultaUlpianoActiva?.abort();
@@ -411,13 +383,11 @@
         function volverInicioBiblioteca() {
             versionBusqueda++;
             cancelarConsultaUlpiano();
-            ocultarBibliotecario();
             resultados = [];
             pagina = 0;
             document.getElementById('accionesResultados').hidden = true;
             document.getElementById('panelResultados').style.display = 'none';
             for (const id of ['fuentesRomanas', 'contenedorResultados', 'paginacion']) document.getElementById(id).replaceChildren();
-            document.getElementById('bibliotecarioConsulta').textContent = '';
             for (const id of ['contadorResultados','ulpianoResultado']) document.getElementById(id).textContent = 'Esperando consulta…';
             document.querySelector('.mas-busquedas').open = false;
             const modo = document.getElementById('f-doc');
@@ -905,19 +875,5 @@
     }
 }
     </script>
-<script>
-    (() => {
-        const campo = document.getElementById('cajaUnificada');
-        const boton = document.getElementById('enviarConsulta');
-        const cuaderno = document.getElementById('f-pasajes');
-        const ejemplo = campo.placeholder;
-        for (const opcion of document.querySelectorAll('input[name="modoBusca"]')) {
-            opcion.addEventListener('change', () => {
-                boton.textContent = cuaderno.checked ? 'Ver consulta' : 'Buscar';
-                campo.placeholder = cuaderno.checked ? 'Por ejemplo: comercio marítimo en Roma' : ejemplo;
-            });
-        }
-    })();
-</script>
 </body>
 </html>
