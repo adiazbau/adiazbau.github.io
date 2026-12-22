@@ -495,55 +495,57 @@
             const identidad=consulta.every(t=>titulo.has(t)||autor.has(t)||(/^\d{4}$/.test(t)&&ano.has(t)));
             return hayAutor&&hayTituloOAno&&identidad?260:0;
         }
-        const baseIndice='indice/';
-        let estadoIndice='no disponible';
-        const cacheFragmentos=new Map();
-        async function jsonIndice(nombre) {
-            const r=await fetch(baseIndice+nombre);
-            if(!r.ok)throw Error('Índice no disponible');
-            return r.json();
-        }
-        const cargaIndice=jsonIndice('manifest.json').then(async m=>{
-            if(m.version!==1||m.revision_privada!==false||!Array.isArray(m.fragmentos))throw Error('Índice no publicado');
-            const docs=await jsonIndice('documentos.json');
-            if(!Array.isArray(docs)||docs.length!==m.documentos)throw Error('Índice incoherente');
-            document.getElementById('estadoCatalogo').textContent = catalogo.length.toLocaleString('es-ES')+' fichas bibliográficas · índice de términos disponible';
-            return {docs,fragmentos:new Set(m.fragmentos)};
-        }).catch(()=>null);
-        function fragmentoTermino(t) {
-            let h=0;for(const c of t)h=(31*h+c.codePointAt(0))%1024;
-            return h.toString(16).padStart(3,'0');
-        }
-        async function buscarIndice(variantes) {
-            const indice=await cargaIndice;if(!indice)return [];
-            const encontrados=new Map();
-            const stop=new Set(['el','la','los','las','de','del','en','y','o','un','una','sobre','por','para','con','a','al','of','the','and','di','des','du','und']);
-            for(const variante of variantes){
-                const tokens=[...new Set(variante.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().match(/\p{L}{2,50}/gu)||[])].filter(t=>!stop.has(t));
-                if(!tokens.length||tokens.length>12)continue;
-                const listas=await Promise.all(tokens.map(async t=>{
-                    const k=fragmentoTermino(t);
-                    if(!indice.fragmentos.has(k))return [];
-                    if(!cacheFragmentos.has(k)){
-                        if(cacheFragmentos.size>=32)cacheFragmentos.delete(cacheFragmentos.keys().next().value);
-                        cacheFragmentos.set(k,jsonIndice(k+'.json').catch(e=>{cacheFragmentos.delete(k);throw e;}));
-                    }
-                    const datos=await cacheFragmentos.get(k);
-                    return Object.hasOwn(datos,t)?datos[t]:[];
-                }));
-                const mapas=listas.map(l=>new Map(l)).sort((a,b)=>a.size-b.size);
-                for(const [id,f] of mapas[0]){
-                    if(!mapas.every(m=>m.has(id)))continue;
-                    const ruta=indice.docs[id];
-                    if(typeof ruta!=='string'||!ruta.endsWith('.pdf')&&!ruta.endsWith('.PDF')||ruta.split('/').some(p=>!p||p==='.'||p==='..'))continue;
-                    const score=mapas.reduce((n,m)=>n+Math.log1p(m.get(id))*Math.log(1+indice.docs.length/(1+m.size)),0);
-                    const previo=encontrados.get(ruta);
-                    if(!previo||score>previo.score)encontrados.set(ruta,{ruta,score,variante});
-                }
-            }
-            estadoIndice='disponible';
-            return [...encontrados.values()];
-        }
+const baseIndice='indice-pos/';
+let estadoIndice='no disponible',cargaIndice=null;
+const cachePos=new Map();
+const decoderPos=new TextDecoder('utf-8');
+const tablaCRC=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
+function fragmentoTermino(t){let c=0xffffffff;for(const b of new TextEncoder().encode(t))c=(c>>>8)^tablaCRC[(c^b)&255];return ((c^0xffffffff)&4095).toString(16).padStart(3,'0');}
+const tokenPos=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+function esExactaPos(s){return false;} // Las comillas no alteran la consulta por proximidad.
+function leerVar(a,o){let n=0,s=0,b;do{if(o.i>=a.length||s>49)throw Error('Bloque incoherente');b=a[o.i++];n+=(b&127)*2**s;s+=7;}while(b&128);return n;}
+function descomprimirPost(a){const m=new Map(),o={i:0};let d=0;while(o.i<a.length){d+=leerVar(a,o);const n=leerVar(a,o),ps=new Uint32Array(n);let p=0;for(let j=0;j<n;j++){p+=leerVar(a,o);ps[j]=p;}m.set(d,ps);}return m;}
+function leerFragmento(a){const m=new Map(),o={i:0};while(o.i<a.length){const size=leerVar(a,o),t=decoderPos.decode(a.subarray(o.i,o.i+size));o.i+=size;const n=leerVar(a,o);if(o.i+n>a.length)throw Error('Bloque incoherente');m.set(t,a.subarray(o.i,o.i+n));o.i+=n;}return m;}
+async function gzipPos(name){const r=await fetch(baseIndice+name);if(!r.ok)throw Error('Índice no disponible');const a=new Uint8Array(await r.arrayBuffer());if(a[0]!==31||a[1]!==139){if((r.headers.get('content-encoding')||'').includes('gzip'))return a;throw Error('Bloque incoherente');}return new Uint8Array(await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());}
+function cacheBloque(name,decode){if(!cachePos.has(name)){if(cachePos.size>=32)cachePos.delete(cachePos.keys().next().value);cachePos.set(name,gzipPos(name).then(decode).catch(e=>{cachePos.delete(name);throw e;}));}return cachePos.get(name);}
+function obtenerIndice(){if(!cargaIndice)cargaIndice=(async()=>{
+ const r=await fetch(baseIndice+'manifest.json',{cache:'no-cache'});if(!r.ok)throw Error('Índice no disponible');const m=await r.json();
+ if(m.version!==2||!Array.isArray(m.fragmentos)||!m.heavy||!Array.isArray(m.stop))throw Error('Índice incoherente');
+ const d=JSON.parse(decoderPos.decode(await gzipPos(m.docs)));if(d.docs.length!==m.documentos)throw Error('Índice incoherente');
+ return {docs:d.docs,alias:d.aliases,fragmentos:new Set(m.fragmentos),heavy:m.heavy,stop:new Set(m.stop)};
+ })().catch(e=>{cargaIndice=null;throw e;});return cargaIndice;}
+async function posicionesTermino(indice,t,candidatos=null){
+ const h=Object.hasOwn(indice.heavy,t)?indice.heavy[t]:null;
+ if(typeof h==='string')return cacheBloque(h,descomprimirPost);
+ if(h){const grupos=candidatos===null?Object.keys(h):[...new Set([...candidatos].map(d=>String(Math.floor(d/128))))];const hojas=await Promise.all(grupos.filter(g=>Object.hasOwn(h,g)).map(g=>cacheBloque(h[g],descomprimirPost)));const m=new Map();for(const hoja of hojas)for(const e of hoja)m.set(...e);return m;}
+ const k=fragmentoTermino(t);if(!indice.fragmentos.has(k))return new Map();
+ const v=await cacheBloque(k+'.gz',leerFragmento);return v.has(t)?descomprimirPost(v.get(t)):new Map();
+}
+function tienePos(a,x){let l=0,r=a.length;while(l<r){let m=(l+r)>>1;if(a[m]<x)l=m+1;else r=m;}return a[l]===x;}
+function cuentaExacta(arrs){let rare=0;for(let i=1;i<arrs.length;i++)if(arrs[i].length<arrs[rare].length)rare=i;let n=0;for(const p of arrs[rare])if(arrs.every((a,j)=>tienePos(a,p+j-rare)))n++;return n;}
+function coincideCerca(arrs,span){const ptr=arrs.map(()=>0);while(true){let lo=Infinity,hi=-Infinity,min=-1;for(let j=0;j<arrs.length;j++){let v=arrs[j][ptr[j]];if(v===undefined)return false;if(v<lo){lo=v;min=j;}hi=Math.max(hi,v);}if(hi-lo<=span)return true;ptr[min]++;}}
+async function buscarIndice(variantes){
+ const indice=await obtenerIndice(),encontrados=new Map();
+ for(const variante of variantes){
+  let tokens=[...new Set(tokenPos(variante).filter(t=>!indice.stop.has(t)&&!palabrasOmitidas.has(t)))];
+  if(!tokens.length||tokens.length>12||tokens.some(t=>t.length>50))continue;
+  const significativos=tokens;
+  if(!significativos.length)continue;
+  const mapas=new Map(await Promise.all(significativos.map(async t=>[t,await posicionesTermino(indice,t)])));
+  const menor=[...mapas.values()].reduce((a,b)=>a.size<=b.size?a:b);
+  const candidatos=new Set([...menor.keys()].filter(d=>[...mapas.values()].every(m=>m.has(d))));
+  if(!candidatos.size)continue;
+  for(const d of candidatos){
+   const arrs=tokens.map(t=>mapas.get(t)?.get(d));if(arrs.some(a=>!a))continue;
+   const n=coincideCerca(arrs,Math.max(12,tokens.length*3))?1:0;if(!n)continue;
+   const ruta=indice.docs[d];if(typeof ruta!=='string'||!ruta.toLowerCase().endsWith('.pdf'))continue;
+   const score=10+Math.log1p(n)*12+significativos.reduce((s,t)=>s+Math.log1p(indice.docs.length/(1+mapas.get(t).size))*Math.log1p(mapas.get(t).get(d).length),0);
+   if(!encontrados.has(ruta)||encontrados.get(ruta).score<score)encontrados.set(ruta,{ruta,score,variante});
+  }
+ }
+ return [...encontrados.values()];
+}
+
         // Las ediciones de fuentes primarias se consultan en el panel de rúbricas,
         // no se mezclan con la doctrina por una coincidencia textual incidental.
         function esFuentePrimaria(o){
@@ -597,7 +599,7 @@
                 const item={...r,obra:{...obra,...(canon?{ruta_onedrive:canon}:{})}};
                 const previa=grupos.get(k);
                 if(!previa){grupos.set(k,item);continue;}
-                const mejor=(previa.obra.origen&&!obra.origen)|| (!!obra.resumen&&!previa.obra.resumen)?item:previa;
+                const mejor=(obra.ruta_onedrive&&!previa.obra.ruta_onedrive)||((!!obra.ruta_onedrive===!!previa.obra.ruta_onedrive)&&((previa.obra.origen&&!obra.origen)|| (!!obra.resumen&&!previa.obra.resumen)))?item:previa;
                 grupos.set(k,{...mejor,score:Math.max(previa.score,r.score),texto:previa.texto||r.texto});
             }
             return [...grupos.values()].sort((a,b)=>b.score-a.score);
@@ -625,18 +627,25 @@
                 document.getElementById('paginacion').replaceChildren();
                 return;
             }
+            estadoIndice="pendiente";
+            const exacta=esExactaPos(textoBusqueda);
             const palabras = normalizarTexto(textoBusqueda).split(' ').filter(Boolean);
             const relevantes = palabras.filter(t => !palabrasOmitidas.has(t));
-            const terminos = relevantes.length ? [...new Set(relevantes)] : palabras;
+            const terminos = relevantes.length ? [...new Set(relevantes)] : [];
+            if(!terminos.length){estadoIndice='no disponible';resultados=[];pagina=0;renderResultados();contador.textContent='Introduzca al menos una palabra significativa.';return;}
             const frase = palabras.join(' ');
-            busquedaAutor=soloAutor || (palabras.length>=2 && catalogo.some(o=>autorCoincide(o,frase)));
-            const alternativas=busquedaAutor?[]:alternativasConceptuales(frase);
+            busquedaAutor=soloAutor; // No convertir una materia en una búsqueda exclusiva por autor.
+            const alternativas=busquedaAutor||exacta?[]:alternativasConceptuales(frase);
             const consultaTema=terminosDeTema(textoBusqueda);
             busquedaContextual=!busquedaAutor && new Set(consultaTema).size>1;
             const variantesTema=alternativas.map(t=>[t,terminosDeTema(t)]);
             resultados = terminos.length ? catalogo.flatMap(o=>{
+                if(exacta&&!busquedaAutor){
+                    const q=tokenPos(textoBusqueda).join(" ");const campos=[o.titulo,o.tematica,o.resumen,o.fuentes,o.tematica_breve,o.resumen_breve];
+                    return campos.some(c=>(" "+tokenPos(c).join(" ")+" ").includes(" "+q+" "))?[{obra:o,score:200,equivalente:""}]:[];
+                }
                 if(busquedaContextual){
-                    const score=relevanciaBibliografica(o,consultaTema);
+                    const score=Math.max(relevanciaBibliografica(o,consultaTema),autorCoincide(o,frase)?285:0);
                     if(score) return [{obra:o,score,equivalente:''}];
                     const equiv=variantesTema.map(([t,ts])=>[t,relevanciaBibliografica(o,ts)])
                         .sort((a,b)=>b[1]-a[1])[0];
@@ -648,11 +657,22 @@
                 if(!literal && !equivalente)return [];
                 return [{obra:o,score:literal?100+puntuarConcepto(o,frase,terminos):puntuarConcepto(o,equivalente,equivalente.split(' ')),equivalente:literal?'':equivalente}];
             }).sort((a,b)=>b.score-a.score || String(a.obra.titulo||'').localeCompare(String(b.obra.titulo||''),'es')) : [];
-            try {
-                const hits=busquedaAutor||busquedaContextual?[]:await buscarIndice([textoBusqueda,...alternativas]);
+            const inicial=resultados;
+            if(!busquedaAutor){
+                pagina=0;
+                const provisionales=await deduplicarResultados(inicial.filter(r=>fichaAccesible(r.obra)&&!esArchivoAuxiliar(r.obra.ruta_onedrive)&&!esFuentePrimaria(r.obra)));
                 if(version!==versionBusqueda)return;
-                const porRuta=new Map(catalogo.filter(o=>o.ruta_onedrive&&!o.componente).map(o=>[o.ruta_onedrive,o]));
-                const indice=await cargaIndice;
+                resultados=provisionales;
+                renderResultados();
+                resultados=inicial;
+            }
+            try {
+                const hits=busquedaAutor?[]:await buscarIndice([textoBusqueda,...alternativas]);
+                if(version!==versionBusqueda)return;
+                estadoIndice='disponible';
+                const indice=await obtenerIndice();
+                const porRuta=new Map(catalogo.filter(o=>o.ruta_onedrive&&!o.componente).map(o=>[indice.alias[o.ruta_onedrive]||o.ruta_onedrive,o]));
+                for(const r of resultados){const alias=indice.alias[r.obra.ruta_onedrive];if(alias)r.obra={...r.obra,ruta_onedrive:alias};}
                 const rutasPorNombre=new Map();
                 for(const ruta of (indice?.docs||[])){const k=ruta.split('/').pop().normalize('NFC').toLowerCase();if(rutasPorNombre.has(k))rutasPorNombre.set(k,null);else rutasPorNombre.set(k,ruta);}
                 for(const o of catalogo){
@@ -660,7 +680,7 @@
                     const candidatas=[...new Set(nombresObra(o).map(n=>rutasPorNombre.get(n)).filter(Boolean))];
                     if(candidatas.length===1){if(!porRuta.has(candidatas[0]))porRuta.set(candidatas[0],o);for(const r of resultados)if(r.obra===o)r.obra={...o,ruta_onedrive:candidatas[0]};}
                 }
-                if(busquedaAutor||busquedaContextual){
+                if(busquedaAutor||(busquedaContextual&&!exacta)){
                     for(const ruta of (indice?.docs||[])){
                         const ficha=porRuta.get(ruta);
                         if(ficha&&(busquedaContextual||autorIdentificado(ficha)))continue;
@@ -672,7 +692,7 @@
                         }
                     }
                 }
-                const presentes=new Map(resultados.filter(r=>r.obra.ruta_onedrive).map(r=>[r.obra.ruta_onedrive,r]));
+                const presentes=new Map(resultados.filter(r=>r.obra.ruta_onedrive&&!r.obra.componente).map(r=>[r.obra.ruta_onedrive,r]));
                 for(const h of hits){
                     if(esArchivoAuxiliar(h.ruta))continue;
                     if(presentes.has(h.ruta)){presentes.get(h.ruta).texto=true;continue;}
@@ -680,7 +700,7 @@
                     resultados.push({obra,score:h.score*(obra.autor?1:0.35),texto:true,equivalente:''});
                 }
                 resultados.sort((a,b)=>b.score-a.score);
-            } catch(e){estadoIndice='no disponible';}
+            } catch(e){if(version!==versionBusqueda)return;console.warn('Búsqueda en texto completo no disponible:',e.message);estadoIndice='no disponible';}
             if(version!==versionBusqueda)return;
             const unificados=(await deduplicarResultados(resultados.filter(r=>fichaAccesible(r.obra)&&!esArchivoAuxiliar(r.obra.ruta_onedrive)).map(r=>{
                 if(/^(no identificado|sin titulo identificado|desconocido)?$/.test(normalizarTexto(r.obra.titulo)))r.obra={...r.obra,...fichaDesdeRuta(r.obra.ruta_onedrive)};
@@ -765,14 +785,14 @@
             const contador = document.getElementById('contadorResultados');
             const nav = document.getElementById('paginacion');
             contenedor.replaceChildren(); nav.replaceChildren();
-            contador.textContent = resultados.length.toLocaleString('es-ES') + ' resultados · '+(busquedaAutor?'autoría (no menciones en el texto)':busquedaContextual?'coincidencias bibliográficas en contexto':estadoIndice==='disponible'?'catálogo e índice de términos':'catálogo bibliográfico (índice de términos no disponible)');
+            contador.textContent = resultados.length.toLocaleString('es-ES') + ' resultados · '+(busquedaAutor?'autoría (no menciones en el texto)':estadoIndice==='disponible'?'catálogo y texto completo':estadoIndice==='pendiente'?'catálogo; buscando en texto completo…':'catálogo bibliográfico (texto completo no disponible)');
             if (!resultados.length) {
                 const p=document.createElement('p'); p.textContent='Sin coincidencias en el catálogo local. Pruebe otras palabras o consulte ALBA.'; contenedor.append(p); return;
             }
             const inicio=pagina*PAGE_SIZE;
             for (const {obra,equivalente,texto:coincideTexto} of resultados.slice(inicio,inicio+PAGE_SIZE)) {
                 const tarjeta=document.createElement('article'); tarjeta.className='tarjeta';
-                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h); if(coincideTexto){const aviso=document.createElement("small");aviso.style.display="block";aviso.textContent="Coincidencia en el texto indexado (los términos pueden aparecer separados; no implica autoría)";tarjeta.append(aviso);} if(obra.origen){const aviso=document.createElement('small');aviso.style.display='block';aviso.textContent=obra.origen;tarjeta.append(aviso);} if(equivalente){const nota=document.createElement('small');nota.style.display='block';nota.textContent='Coincidencia terminológica relacionada: '+equivalente;tarjeta.append(nota);}
+                const h=document.createElement('h4'); h.textContent=obra.titulo||'Sin título identificado'; tarjeta.append(h); if(coincideTexto){const aviso=document.createElement('small');aviso.style.display='block';aviso.textContent='Coincidencia de términos próximos en el texto indexado; no implica autoría';tarjeta.append(aviso);} if(coincideTexto){const aviso=document.createElement("small");aviso.style.display="block";aviso.textContent="Coincidencia en el texto indexado (los términos pueden aparecer separados; no implica autoría)";tarjeta.append(aviso);} if(obra.origen){const aviso=document.createElement('small');aviso.style.display='block';aviso.textContent=obra.origen;tarjeta.append(aviso);} if(equivalente){const nota=document.createElement('small');nota.style.display='block';nota.textContent='Coincidencia terminológica relacionada: '+equivalente;tarjeta.append(nota);}
                 const p=document.createElement('p'); p.textContent=(obra.autor||'Autor no identificado')+' ('+(obra.ano||'año no identificado')+')'; tarjeta.append(p);
                 for (const [etiqueta,valor] of [['Materia',obra.tematica],['Fuentes',obra.fuentes],['Resumen',obra.resumen]]) {
                     if (!valor || valor==='No identificado') continue;
