@@ -516,9 +516,18 @@ function obtenerIndice(){if(!cargaIndice)cargaIndice=(async()=>{
  if(m.version!==2||!Array.isArray(m.fragmentos)||!m.heavy||!Array.isArray(m.stop))throw Error('Índice incoherente');
  const d=JSON.parse(decoderPos.decode(await gzipPos(m.docs)));if(d.docs.length!==m.documentos)throw Error('Índice incoherente');
  const alias=Object.fromEntries(Object.entries(d.aliases||{}).map(([k,v])=>[k,rutaEdicion(v)])); Object.assign(alias,equivalenciasEdicion);
- return {docs:[...new Set(d.docs.map(rutaEdicion))],posDocs:d.docs,alias,fragmentos:new Set(m.fragmentos),heavy:m.heavy,stop:new Set(m.stop)};
+ return {docs:[...new Set(d.docs.map(rutaEdicion))],posDocs:d.docs,suplemento:m.suplemento,alias,fragmentos:new Set(m.fragmentos),heavy:m.heavy,stop:new Set(m.stop)};
  })().catch(e=>{cargaIndice=null;throw e;});return cargaIndice;}
 async function posicionesTermino(indice,t,candidatos=null){
+ const base=await posicionesBase(indice,t,candidatos);
+ if(!indice.suplemento)return base;
+ const altas=await cacheBloque(indice.suplemento,a=>JSON.parse(decoderPos.decode(a)));
+ if(!Object.hasOwn(altas,t))return base;
+ const resultado=new Map(base);
+ for(const [id,ps] of Object.entries(altas[t]))resultado.set(Number(id),ps);
+ return resultado;
+}
+async function posicionesBase(indice,t,candidatos){
  const h=Object.hasOwn(indice.heavy,t)?indice.heavy[t]:null;
  if(typeof h==='string')return cacheBloque(h,descomprimirPost);
  if(h){const grupos=candidatos===null?Object.keys(h):[...new Set([...candidatos].map(d=>String(Math.floor(d/128))))];const hojas=await Promise.all(grupos.filter(g=>Object.hasOwn(h,g)).map(g=>cacheBloque(h[g],descomprimirPost)));const m=new Map();for(const hoja of hojas)for(const e of hoja)m.set(...e);return m;}
