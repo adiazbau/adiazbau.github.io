@@ -5,6 +5,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 from collections import defaultdict
+from manuales_restringidos import cargar_huellas, documento_restringido, portada_restringida
 H=pathlib.Path.home()
 REPO=H/'biblioteca-publicacion'
 ROOT=pathlib.Path('/mnt/Datos/OneDrive/Biblioteca Juridica')
@@ -329,6 +330,7 @@ def main(options, results, notebook_text=None):
  public=set(docs)|{x.get('ruta_onedrive') for x in additional}|{x.get('ruta_onedrive') for x in mapping['enlaces'].values()}
  public.update(e.get('ruta_onedrive') for e in mapping.get('adicionales',[]))
  public.discard(None)
+ restringidos=cargar_huellas()
  hashes={}
  old=H/'huellas-onedrive.txt'
  if old.exists():
@@ -357,6 +359,9 @@ def main(options, results, notebook_text=None):
     h=lines[0].split()[0].lower() if len(lines)==1 and lines[0].split() else ''
    except (subprocess.SubprocessError,OSError,RuntimeError):h=''
    if not re.fullmatch('[a-f0-9]{32}',h):pending.append(rel);continue
+  if documento_restringido(rel,h,hashes=restringidos):
+   results.append(dict(origen=rel,estado='restringido',detalle='Manual excluido de la publicación'))
+   continue
   prior=saved.get(rel,{})
   if prior.get('hash')==h and prior.get('destino') in public:
    plans.append((rel,prior['destino'],h,row['Size']));continue
@@ -399,6 +404,9 @@ def main(options, results, notebook_text=None):
      run('rclone','copyto','gdrive:'+source,str(staged),*FLAGS)
     if staged.stat().st_size!=size or md5(staged)!=expected:raise ValueError('Descarga con huella distinta')
     author,title,year=identify_pdf(staged)
+    if documento_restringido(source,expected,title,author,restringidos) or portada_restringida(staged):
+     result.update(estado='restringido',detalle='Manual excluido de la publicación')
+     continue
     rel=rel or destination(name,author,title)
     result.update(autor=author,titulo=title,ano=year,destino=rel)
     if not rel:raise ValueError('Materia pendiente de identificar')

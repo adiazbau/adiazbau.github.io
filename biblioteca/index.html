@@ -307,7 +307,7 @@
         let aliasVerificados = Object.create(null);
         let equivalenciasEdicion = Object.create(null);
         const rutaEdicion = ruta => equivalenciasEdicion[ruta] || ruta;
-        function fichaAccesible(o){ return !!o.ruta_onedrive || (o.fuente_ridrom===true && o.doi==='10.17811/ridrom.35.1.2025.138-182'); }
+        function fichaAccesible(o){ return o.sin_texto_completo===true || !!o.ruta_onedrive || (o.fuente_ridrom===true && o.doi==='10.17811/ridrom.35.1.2025.138-182'); }
         const cargaCatalogo = Promise.all([
             fetch('catalogo.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Catálogo no disponible');return r.json();}),
             fetch('catalogo-vinculos.json', {cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Vínculos no disponibles');return r.json();}).catch(()=>({enlaces:{}})),
@@ -316,7 +316,7 @@
             fetch('equivalencias-edicion.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}))
         ]).then(([data,mapa,adicionales,alias,ediciones]) => {
                 aliasVerificados=alias; equivalenciasEdicion=ediciones;
-                data = data.map((o,i)=>({...o,...mapa.enlaces[String(i)],...fichasContrastadas.get(o.archivo_original),identidad_documental:identidadCatalogo[i]})).concat(adicionales);
+                data = data.map((o,i)=>({...o,...mapa.enlaces[String(i)],...fichasContrastadas.get(o.archivo_original),identidad_documental:identidadCatalogo[i]})).filter(o=>!o.ficha_historica).concat(adicionales);
                 if (!Array.isArray(data)) throw new Error('Formato de catálogo inválido');
                 const obras = new Map();
                 data.forEach(obra => {
@@ -499,7 +499,7 @@
             return hayAutor&&hayTituloOAno&&identidad?260:0;
         }
 const baseIndice='indice-pos/';
-let estadoIndice='no disponible',cargaIndice=null;
+let estadoIndice='no disponible',cargaIndice=null,revisionIndice='';
 const cachePos=new Map();
 const decoderPos=new TextDecoder('utf-8');
 const tablaCRC=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
@@ -509,14 +509,15 @@ function esExactaPos(s){return false;} // Las comillas no alteran la consulta po
 function leerVar(a,o){let n=0,s=0,b;do{if(o.i>=a.length||s>49)throw Error('Bloque incoherente');b=a[o.i++];n+=(b&127)*2**s;s+=7;}while(b&128);return n;}
 function descomprimirPost(a){const m=new Map(),o={i:0};let d=0;while(o.i<a.length){d+=leerVar(a,o);const n=leerVar(a,o),ps=new Uint32Array(n);let p=0;for(let j=0;j<n;j++){p+=leerVar(a,o);ps[j]=p;}m.set(d,ps);}return m;}
 function leerFragmento(a){const m=new Map(),o={i:0};while(o.i<a.length){const size=leerVar(a,o),t=decoderPos.decode(a.subarray(o.i,o.i+size));o.i+=size;const n=leerVar(a,o);if(o.i+n>a.length)throw Error('Bloque incoherente');m.set(t,a.subarray(o.i,o.i+n));o.i+=n;}return m;}
-async function gzipPos(name){const r=await fetch(baseIndice+name);if(!r.ok)throw Error('Índice no disponible');const a=new Uint8Array(await r.arrayBuffer());if(a[0]!==31||a[1]!==139){if((r.headers.get('content-encoding')||'').includes('gzip'))return a;throw Error('Bloque incoherente');}return new Uint8Array(await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());}
+async function gzipPos(name){const r=await fetch(baseIndice+name+(revisionIndice?'?revision='+encodeURIComponent(revisionIndice):''));if(!r.ok)throw Error('Índice no disponible');const a=new Uint8Array(await r.arrayBuffer());if(a[0]!==31||a[1]!==139){if((r.headers.get('content-encoding')||'').includes('gzip'))return a;throw Error('Bloque incoherente');}return new Uint8Array(await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());}
 function cacheBloque(name,decode){if(!cachePos.has(name)){if(cachePos.size>=32)cachePos.delete(cachePos.keys().next().value);cachePos.set(name,gzipPos(name).then(decode).catch(e=>{cachePos.delete(name);throw e;}));}return cachePos.get(name);}
 function obtenerIndice(){if(!cargaIndice)cargaIndice=(async()=>{
  const r=await fetch(baseIndice+'manifest.json',{cache:'no-cache'});if(!r.ok)throw Error('Índice no disponible');const m=await r.json();
  if(m.version!==2||!Array.isArray(m.fragmentos)||!m.heavy||!Array.isArray(m.stop))throw Error('Índice incoherente');
+ revisionIndice=m.revision || '';
  const d=JSON.parse(decoderPos.decode(await gzipPos(m.docs)));if(d.docs.length!==m.documentos)throw Error('Índice incoherente');
  const alias=Object.fromEntries(Object.entries(d.aliases||{}).map(([k,v])=>[k,rutaEdicion(v)])); Object.assign(alias,equivalenciasEdicion);
- return {docs:[...new Set(d.docs.map(rutaEdicion))],posDocs:d.docs,suplemento:m.suplemento,alias,fragmentos:new Set(m.fragmentos),heavy:m.heavy,stop:new Set(m.stop)};
+ return {docs:[...new Set(d.docs.filter(Boolean).map(rutaEdicion))],posDocs:d.docs,suplemento:m.suplemento,alias,fragmentos:new Set(m.fragmentos),heavy:m.heavy,stop:new Set(m.stop)};
  })().catch(e=>{cargaIndice=null;throw e;});return cargaIndice;}
 async function posicionesTermino(indice,t,candidatos=null){
  const base=await posicionesBase(indice,t,candidatos);
@@ -607,7 +608,8 @@ async function buscarIndice(variantes){
                 const rutaKey=canon ? JSON.stringify(['pdf',canon,parte]) : '';
                 const contentKey=g?JSON.stringify(['identidad-verificada',g,parte]):'';
                 const doiKey=obra.doi&&/^10\./.test(obra.doi)?JSON.stringify(['doi',obra.doi.toLowerCase(),parte]):'';
-                const k=[rutaKey,contentKey,doiKey].map(k=>declaradas.get(k)).find(Boolean) || rutaKey || doiKey || contentKey;
+                const manualKey=obra.sin_texto_completo?JSON.stringify(['manual',obra.isbn||[obra.titulo,obra.autor,obra.ano]]):'';
+                const k=[rutaKey,contentKey,doiKey,manualKey].map(k=>declaradas.get(k)).find(Boolean) || rutaKey || doiKey || contentKey || manualKey;
                 if(!k) continue;
                 for(const alias of [rutaKey,contentKey,doiKey]) if(alias)declaradas.set(alias,k);
                 const item={...r,obra:{...obra,...(canon?{ruta_onedrive:canon}:{})}};
@@ -654,6 +656,7 @@ async function buscarIndice(variantes){
             busquedaContextual=!busquedaAutor && new Set(consultaTema).size>1;
             const variantesTema=alternativas.map(t=>[t,terminosDeTema(t)]);
             resultados = terminos.length ? catalogo.flatMap(o=>{
+                if(o.sin_texto_completo && normalizarTexto(o.titulo)===frase) return [{obra:o,score:400,equivalente:''}];
                 if(exacta&&!busquedaAutor){
                     const q=tokenPos(textoBusqueda).join(" ");const campos=[o.titulo,o.tematica,o.resumen,o.fuentes,o.tematica_breve,o.resumen_breve];
                     return campos.some(c=>(" "+tokenPos(c).join(" ")+" ").includes(" "+q+" "))?[{obra:o,score:200,equivalente:""}]:[];
@@ -690,7 +693,7 @@ async function buscarIndice(variantes){
                 const rutasPorNombre=new Map();
                 for(const ruta of (indice?.docs||[])){const k=ruta.split('/').pop().normalize('NFC').toLowerCase();if(rutasPorNombre.has(k))rutasPorNombre.set(k,null);else rutasPorNombre.set(k,ruta);}
                 for(const o of catalogo){
-                    if(o.componente||o.fuente_ridrom||(o.ruta_onedrive&&indice?.docs.includes(o.ruta_onedrive)))continue;
+                    if(o.sin_texto_completo||o.componente||o.fuente_ridrom||(o.ruta_onedrive&&indice?.docs.includes(o.ruta_onedrive)))continue;
                     const candidatas=[...new Set(nombresObra(o).map(n=>rutasPorNombre.get(n)).filter(Boolean))];
                     if(candidatas.length===1){if(!porRuta.has(candidatas[0]))porRuta.set(candidatas[0],o);for(const r of resultados)if(r.obra===o)r.obra={...o,ruta_onedrive:candidatas[0]};}
                 }
@@ -816,6 +819,24 @@ async function buscarIndice(variantes){
                 const nombre=nombres[0] || obra.titulo || '';
                 if (obra.nota_documental) {
                     const nota=document.createElement('p'); nota.textContent=obra.nota_documental; tarjeta.append(nota);
+                }
+                if (obra.sin_texto_completo) {
+                    const datos = document.createElement('p');
+                    datos.textContent = [obra.edicion, obra.editorial, obra.isbn && 'ISBN ' + obra.isbn].filter(Boolean).join(' · ');
+                    if (datos.textContent) tarjeta.append(datos);
+                    const estado = document.createElement('p');
+                    estado.textContent = 'Sin acceso al texto completo';
+                    tarjeta.append(estado);
+                    if (obra.ficha_editorial) {
+                        const referencia = document.createElement('a');
+                        referencia.href = obra.ficha_editorial;
+                        referencia.target = '_blank';
+                        referencia.rel = 'noopener noreferrer';
+                        referencia.textContent = obra.enlace_libreria ? 'Ficha en librería' : 'Ficha bibliográfica';
+                        tarjeta.append(referencia);
+                    }
+                    contenedor.append(tarjeta);
+                    continue;
                 }
                 const enlace=document.createElement('a'); enlace.className='btn-onedrive'; enlace.href=obra.ruta_onedrive ? urlDocumento(obra.ruta_onedrive)+(Number.isSafeInteger(obra.pagina_pdf)?'#page='+obra.pagina_pdf:'') : 'https://reunido.uniovi.es/index.php/ridrom/article/view/22771'; enlace.target='_blank'; enlace.rel='noopener noreferrer'; enlace.textContent=obra.ruta_onedrive?(obra.pagina_pdf?'Abrir volumen · p. '+obra.pagina_pdf+' · acceso UMU':'Abrir documento · acceso UMU'):'Abrir edición oficial en RIDROM'; tarjeta.append(enlace);
                 contenedor.append(tarjeta);
